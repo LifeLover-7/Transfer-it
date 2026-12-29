@@ -13,4 +13,51 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
 
+  <!--
+    The Microsoft.WindowsDesktop.App runtime pack ships both WinForms and WPF, and a
+    self-contained publish copies everything (~145 MB raw, ~66 MB compressed). Pul only
+    uses WinForms, so drop the WPF assemblies (and WPF's native graphics helpers) from
+    the publish list. Keeps the single-file EXE smaller without trimming: WinForms is
+    not trim-safe, and a framework-dependent build would need .NET Desktop Runtime on
+    the target PC.
+  -->
+  <Target Name="DropUnusedWpfFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="'%(ResolvedFileToPublish.Filename)' == 'PresentationCore'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework.Aero'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework.Aero2'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework.AeroLite'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework.Classic'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework.Luna'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework.Royale'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework-SystemCore'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework-SystemData'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework-SystemDrawing'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework-SystemXml'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationFramework-SystemXmlLinq'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationNative_cor3'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PresentationUI'
+          Or '%(ResolvedFileToPublish.Filename)' == 'System.Windows.Presentation'
+          Or '%(ResolvedFileToPublish.Filename)' == 'DirectWriteForwarder'
+          Or '%(ResolvedFileToPublish.Filename)' == 'System.Windows.Input.Manipulations'
+          Or '%(ResolvedFileToPublish.Filename)' == 'ReachFramework'
+          Or '%(ResolvedFileToPublish.Filename)' == 'System.Printing'
+          Or '%(ResolvedFileToPublish.Filename)' == 'System.Windows.Controls.Ribbon'
+          Or '%(ResolvedFileToPublish.Filename)' == 'System.Windows.Extensions'
+          Or '%(ResolvedFileToPublish.Filename)' == 'System.Xaml'
+          Or '%(ResolvedFileToPublish.Filename)' == 'UIAutomationClient'
+          Or '%(ResolvedFileToPublish.Filename)' == 'UIAutomationClientSideProviders'
+          Or '%(ResolvedFileToPublish.Filename)' == 'UIAutomationProvider'
+          Or '%(ResolvedFileToPublish.Filename)' == 'UIAutomationTypes'
+          Or '%(ResolvedFileToPublish.Filename)' == 'WindowsBase'
+          Or '%(ResolvedFileToPublish.Filename)' == 'WindowsFormsIntegration'
+          Or '%(ResolvedFileToPublish.Filename)' == 'wpfgfx_cor3'
+          Or '%(ResolvedFileToPublish.Filename)' == 'PenImc_cor3'
+          Or '%(ResolvedFileToPublish.Filename)' == 'D3DCompiler_47_cor3'
+          Or '%(ResolvedFileToPublish.Filename)' == 'Microsoft.DiaSymReader.Native.amd64'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
