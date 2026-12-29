@@ -44,6 +44,7 @@ sealed class MainForm : Form
 
     readonly Label statusLabel = new();
     readonly Label codeLabel = new();
+    readonly Label addrLabel = new();
     readonly Button hostBtn = new();
     readonly Button sendBtn = new();
     readonly TextBox ipBox = new();
@@ -146,6 +147,14 @@ sealed class MainForm : Form
         codeLabel.Margin = new Padding(0, 0, 0, 8);
         root.Controls.Add(codeLabel);
 
+        addrLabel.AutoSize = true;
+        addrLabel.MaximumSize = new Size(560, 0);
+        addrLabel.ForeColor = Muted;
+        addrLabel.RightToLeft = RightToLeft.No;
+        addrLabel.Visible = false;
+        addrLabel.Margin = new Padding(0, 0, 0, 8);
+        root.Controls.Add(addrLabel);
+
         hostBtn.Text = "دریافت فایل (نمایش کد امنیتی)";
         hostBtn.BackColor = Cobalt;
         hostBtn.ForeColor = Color.White;
@@ -172,7 +181,7 @@ sealed class MainForm : Form
         ApplyButtonStyle(manualBtn);
         manualBtn.Click += async (s, e) =>
         {
-            var ip = ipBox.Text.Trim();
+            var ip = LatinDigits(ipBox.Text).Trim();
             if (ip.Length == 0)
             {
                 SetStatus("اول نشانی IP دستگاه مقابل را وارد کن.");
@@ -333,11 +342,18 @@ sealed class MainForm : Form
         StopAll();
         sessionCode = RandomNumberGenerator.GetInt32(0, 1000000).ToString("000000");
         hosting = true;
-        SetStatus("منتظر دستگاه دیگر روی وای‌فای… روی گوشی «ارسال فایل» را بزن.");
+        var addrs = LocalIPv4Lines();
+        SetStatus(addrs.Count > 0
+            ? "منتظر دستگاه دیگر روی وای‌فای… اگر خودکار پیدا نشد، نشانی این رایانه را که پایین نوشته شده روی دستگاه دیگر وارد کن."
+            : "منتظر دستگاه دیگر روی وای‌فای… روی گوشی «ارسال فایل» را بزن.");
         Ui(() =>
         {
             codeLabel.Visible = true;
             codeLabel.Text = "کد امنیتی: " + Fa(sessionCode);
+            addrLabel.Visible = addrs.Count > 0;
+            addrLabel.Text = addrs.Count > 0
+                ? "نشانی این رایانه: " + string.Join("  یا  ", addrs)
+                : "";
             pickBtn.Visible = false;
             authFlow.Visible = false;
         });
@@ -375,7 +391,11 @@ sealed class MainForm : Form
         }
         catch (Exception)
         {
-            if (hosting) SetStatus("پیدا کردن خودکار ممکن نشد؛ روی گوشی نشانی IP این رایانه را وارد کن.");
+            if (!hosting) return;
+            var ip = FirstLocalIPv4();
+            SetStatus(ip != null
+                ? "پیدا کردن خودکار ممکن نشد؛ روی دستگاه مقابل «اتصال با این نشانی» را با " + ip + " بزن."
+                : "پیدا کردن خودکار ممکن نشد؛ روی دستگاه مقابل نشانی IP این رایانه را وارد کن.");
         }
     }
 
@@ -468,6 +488,48 @@ sealed class MainForm : Form
         catch { }
         list.Add(IPAddress.Broadcast);
         return list;
+    }
+
+    // Private IPv4 addresses this PC can be reached on (Wi-Fi / hotspot / Ethernet).
+    // Shown while hosting so the other device can type one in when UDP discovery is
+    // blocked by the Windows firewall, the router, or client isolation.
+    static List<string> LocalIPv4Lines()
+    {
+        var lines = new List<string>();
+        var seen = new HashSet<string>();
+        try
+        {
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                if (ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    var b = ua.Address.GetAddressBytes();
+                    bool isPrivate = b[0] == 10
+                        || (b[0] == 192 && b[1] == 168)
+                        || (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
+                    if (!isPrivate) continue;
+                    var ip = ua.Address.ToString();
+                    if (!seen.Add(ip)) continue;
+                    lines.Add(ip + " (" + ni.Name + ")");
+                }
+            }
+        }
+        catch { }
+        return lines;
+    }
+
+    static string FirstLocalIPv4()
+    {
+        foreach (var line in LocalIPv4Lines())
+        {
+            int sp = line.IndexOf(' ');
+            return sp > 0 ? line.Substring(0, sp) : line;
+        }
+        return null;
     }
 
     async Task<IPEndPoint> DiscoverAsync()
@@ -608,6 +670,7 @@ sealed class MainForm : Form
         Ui(() =>
         {
             codeLabel.Visible = false;
+            addrLabel.Visible = false;
             authFlow.Visible = false;
             pickBtn.Visible = true;
             statusLabel.Text = "وصل شد به " + peer + ". حالا هر دو طرف می‌توانند فایل بفرستند.";
@@ -771,6 +834,7 @@ sealed class MainForm : Form
         Ui(() =>
         {
             codeLabel.Visible = false;
+            addrLabel.Visible = false;
             authFlow.Visible = false;
             pickBtn.Visible = false;
         });
