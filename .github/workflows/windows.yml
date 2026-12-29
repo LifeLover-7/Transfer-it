@@ -44,6 +44,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Pul-windows-exe
-          path: publish/Pul.exe
+          # upload-artifact resolves paths from the repo root, not from the
+          # run steps' working-directory (native/windows), so include the prefix.
+          path: native/windows/publish/Pul.exe
           if-no-files-found: error
           retention-days: 90
