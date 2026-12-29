@@ -1,0 +1,49 @@
+name: Windows EXE
+
+on:
+  push:
+    paths:
+      - "native/windows/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths:
+      - "native/windows/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: native/windows
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Fetch the branch tip instead of the run's pinned commit, so re-running an
+          # old run still works after main has moved on or been rewritten.
+          ref: ${{ github.ref }}
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish single-file EXE
+        run: dotnet publish Pul.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pul-windows-exe
+          path: publish/Pul.exe
+          if-no-files-found: error
+          retention-days: 90
