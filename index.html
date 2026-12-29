@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>پل — انتقال فایل بدون اینترنت</title>
+  <meta name="description" content="ارسال مستقیم فایل بین گوشی و کامپیوتر روی وای‌فای یا هات‌اسپات، بدون اینترنت و بدون سرور.">
+  <meta name="theme-color" content="#1836e6">
+  <meta name="color-scheme" content="light">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">رفتن به محتوای اصلی</a>
+
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="/" id="brandLink" aria-label="پل، صفحهٔ اصلی">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M7 27c2.5-11 7.2-16.5 13-16.5S30.5 16 33 27" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M7 27h26" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+            <circle cx="10.5" cy="21.5" r="2.4" fill="currentColor"/>
+            <circle cx="29.5" cy="21.5" r="2.4" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-word">پل</span>
+      </a>
+
+      <div class="topbar-actions">
+        <button class="btn btn-quiet btn-small" id="installBtn" type="button">نصب اپ</button>
+        <button class="icon-btn" id="helpBtn" type="button" aria-label="راهنما">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.7" r="1.05" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- صفحهٔ اصلی -->
+      <section class="home" id="homeView" aria-labelledby="heroTitle">
+        <div class="home-head">
+          <h1 id="heroTitle">فایل را ساده بین دو دستگاه بفرست.</h1>
+          <p>بدون اینترنت و بدون کابل؛ فقط روی یک وای‌فای یا هات‌اسپات مشترک.</p>
+        </div>
+
+        <div class="choice-grid">
+          <button class="choice choice-send" id="startJoinBtn" type="button">
+            <span class="choice-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M16 22V6m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 21v4.5A2.5 2.5 0 0 0 7.5 28h17a2.5 2.5 0 0 0 2.5-2.5V21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+            </span>
+            <span class="choice-text">
+              <strong>ارسال فایل</strong>
+              <small>کد دستگاه مقابل را اسکن کن</small>
+            </span>
+          </button>
+
+          <button class="choice choice-receive" id="startHostBtn" type="button">
+            <span class="choice-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M16 6v16m0 0-6-6m6 6 6-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 21v4.5A2.5 2.5 0 0 0 7.5 28h17a2.5 2.5 0 0 0 2.5-2.5V21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+            </span>
+            <span class="choice-text">
+              <strong>دریافت فایل</strong>
+              <small>این دستگاه کد اتصال را نشان می‌دهد</small>
+            </span>
+          </button>
+        </div>
+
+        <p class="home-note">بعد از اتصال، هر دو دستگاه می‌توانند فایل بفرستند و بگیرند. اسکن با گوشی انجام می‌شود و در پایان کد ۶ رقمی را تأیید می‌کنی.</p>
+      </section>
+
+      <section class="steps" id="stepsSection" aria-labelledby="stepsTitle">
+        <h2 id="stepsTitle">در سه قدم</h2>
+        <ol class="steps-list">
+          <li>
+            <span class="step-no">۱</span>
+            <p>روی دستگاه دیگر <strong>«ارسال فایل»</strong> یا <strong>«دریافت فایل»</strong> را بزن تا کد اتصال را نشان دهد.</p>
+          </li>
+          <li>
+            <span class="step-no">۲</span>
+            <p>روی گوشی <strong>«ارسال فایل»</strong> یا <strong>«دریافت فایل»</strong> را بزن و آن کد را اسکن کن.</p>
+          </li>
+          <li>
+            <span class="step-no">۳</span>
+            <p>کد تازه‌ای که گوشی نشان می‌دهد را روی دستگاه دیگر اسکن کن؛ بعد کد ۶ رقمی را مقایسه و تأیید کن.</p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- جلسهٔ انتقال -->
+      <section class="session" id="sessionView" aria-labelledby="sessionTitle" hidden>
+        <div class="session-bar">
+          <button class="btn btn-quiet btn-small" id="leaveBtn" type="button">
+            <span aria-hidden="true">→</span> بازگشت
+          </button>
+          <div class="session-status">
+            <span class="status-dot" id="sessionDot" aria-hidden="true"></span>
+            <div>
+              <strong id="sessionTitle">در انتظار اتصال</strong>
+              <small id="sessionSubtitle">اتصال روی شبکهٔ محلی برقرار می‌شود</small>
+            </div>
+          </div>
+          <button class="btn btn-danger-quiet btn-small" id="disconnectBtn" type="button" hidden>قطع اتصال</button>
+        </div>
+
+        <!-- نمایش کد / انتظار -->
+        <div class="pairing-panel" id="pairingPanel">
+          <div class="pairing-copy">
+            <p class="kicker" id="pairKicker">قدم ۱ از ۲</p>
+            <h2 id="pairTitle">کد اتصال آماده است</h2>
+            <p class="pairing-text" id="pairText"></p>
+            <ol class="mini-steps" id="pairSteps"></ol>
+            <div class="pair-actions" id="pairActions"></div>
+            <p class="pair-hint" id="pairHint"></p>
+          </div>
+          <div class="qr-stage">
+            <div class="qr-frame">
+              <div class="qr-target" id="qrTarget" role="img" aria-label="کد QR اتصال"></div>
+              <div class="qr-loading" id="qrLoading"><span class="spinner" aria-hidden="true"></span><span>در حال ساختن کد…</span></div>
+            </div>
+            <p class="qr-caption" id="qrCaption">این کد فقط برای همین اتصال ساخته شده است</p>
+          </div>
+        </div>
+
+        <!-- تأیید امنیتی -->
+        <div class="verify-panel" id="verifyPanel" hidden>
+          <p class="kicker">تأیید اتصال</p>
+          <h2>این ۶ رقم باید روی هر دو دستگاه یکی باشد</h2>
+          <p class="verify-text">اگر رقم‌ها یکی نیستند، اتصال را رد کن.</p>
+          <div class="sas-code" id="sasCode" aria-live="polite">— — —</div>
+          <div class="verify-actions">
+            <button class="btn btn-primary btn-lg" id="verifyOkBtn" type="button">یکی است، وصل کن</button>
+            <button class="btn btn-danger-quiet btn-lg" id="verifyNoBtn" type="button">یکی نیست، رد کن</button>
+          </div>
+          <p class="pair-hint" id="verifyHint">در انتظار تأیید شما…</p>
+        </div>
+
+        <!-- میز کار -->
+        <div class="workspace" id="workspace" hidden>
+          <div class="workspace-top">
+            <div class="connected-summary">
+              <span class="connected-badge"><i aria-hidden="true"></i> متصل</span>
+              <strong id="peerName">دستگاه دوم</strong>
+              <span class="route-info" id="routeInfo">اتصال مستقیم و امن</span>
+            </div>
+            <div class="speed-readout" aria-live="off">
+              <span class="speed-value" id="speedValue">۰</span>
+              <span class="speed-unit">مگابایت بر ثانیه</span>
+            </div>
+          </div>
+
+          <div class="workspace-tabs" role="tablist" aria-label="ارسال و دریافت">
+            <button class="ws-tab is-active" id="tabSend" type="button" role="tab" aria-selected="true" aria-controls="panelSend">
+              ارسال <span class="tab-count" id="sendTabCount">۰</span>
+            </button>
+            <button class="ws-tab" id="tabReceive" type="button" role="tab" aria-selected="false" aria-controls="panelReceive">
+              دریافت <span class="tab-count" id="receiveTabCount">۰</span>
+            </button>
+          </div>
+
+          <div class="workspace-panel" id="panelSend" role="tabpanel" aria-labelledby="tabSend">
+            <label class="dropzone" id="dropzone" for="fileInput">
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg viewBox="0 0 36 36" fill="none"><path d="M18 25V8m0 0-6.5 6.5M18 8l6.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 23v5.5A2.5 2.5 0 0 0 8.5 31h19a2.5 2.5 0 0 0 2.5-2.5V23" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+              </span>
+              <span class="dropzone-copy">
+                <strong>فایل را برای ارسال انتخاب کن</strong>
+                <span>می‌توانی چند فایل را هم‌زمان بفرستی.</span>
+              </span>
+              <span class="btn btn-primary dropzone-btn" aria-hidden="true">انتخاب فایل</span>
+              <input class="file-input" type="file" id="fileInput" multiple>
+            </label>
+
+            <section class="list-col" aria-labelledby="outTitle">
+              <div class="list-head">
+                <h2 id="outTitle">در حال ارسال</h2>
+                <span class="list-count" id="outCount">۰ فایل</span>
+              </div>
+              <div class="item-list" id="outList"></div>
+              <div class="empty-state" id="outEmpty">
+                <p>هنوز فایلی برای ارسال انتخاب نشده است.</p>
+              </div>
+            </section>
+          </div>
+
+          <div class="workspace-panel" id="panelReceive" role="tabpanel" aria-labelledby="tabReceive" hidden>
+            <section class="list-col" aria-labelledby="inTitle">
+              <div class="list-head">
+                <h2 id="inTitle">فایل‌های دریافتی</h2>
+                <div class="list-head-actions">
+                  <span class="list-count" id="inCount">۰ فایل</span>
+                  <button class="btn btn-outline btn-small" id="saveAllBtn" type="button" hidden>ذخیرهٔ همه</button>
+                </div>
+              </div>
+              <div class="item-list" id="inList"></div>
+              <div class="empty-state" id="inEmpty">
+                <p>هنوز فایلی دریافت نشده است. وقتی دستگاه مقابل فایل بفرستد، اینجا ظاهر می‌شود.</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>پل — انتقال مستقیم روی شبکهٔ محلی، بدون سرور و بدون اینترنت</p>
+    </footer>
+  </div>
+
+  <!-- اسکنر QR -->
+  <div class="modal" id="scannerModal" role="dialog" aria-modal="true" aria-labelledby="scannerTitle" hidden>
+    <div class="modal-backdrop" data-close-scanner></div>
+    <div class="modal-panel scanner-panel">
+      <button class="modal-close" id="scannerClose" type="button" aria-label="بستن اسکنر">×</button>
+      <p class="kicker" id="scannerKicker">اسکن کد</p>
+      <h2 id="scannerTitle">کد دستگاه دیگر را اسکن کن</h2>
+      <p class="scanner-help" id="scannerHelp">دوربین را روبه‌روی کد QR بگیر.</p>
+      <div class="scanner-view" id="scannerView">
+        <video id="scannerVideo" playsinline muted autoplay></video>
+        <canvas id="scannerCanvas" hidden></canvas>
+        <div class="scan-reticle" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div class="scanner-message" id="scannerMessage" hidden></div>
+      </div>
+      <div class="scanner-show" id="scannerShow" hidden>
+        <div class="qr-frame scanner-show-frame">
+          <div class="qr-target" id="scannerShowQr" role="img" aria-label="کد QR اتصال برای دستگاه دیگر"></div>
+        </div>
+        <div class="pair-actions scanner-show-actions">
+          <button class="btn btn-primary" id="scannerShowCopy" type="button">کپی کد</button>
+          <button class="btn btn-outline" id="scannerShowClose" type="button">بستن</button>
+        </div>
+      </div>
+      <button class="scanner-mine" id="scannerMineBtn" type="button">دستگاه مقابل هم گوشی است؟ کد من را نشان بده</button>
+      <details class="manual-code" id="manualCode">
+        <summary>دوربین کار نمی‌کند؟ کد را دستی وارد کن</summary>
+        <label class="sr-only" for="manualCodeInput">کد انتقال</label>
+        <textarea id="manualCodeInput" rows="3" spellcheck="false" autocomplete="off" placeholder="کد را اینجا بچسبان…"></textarea>
+        <div class="manual-actions">
+          <button class="btn btn-outline" id="manualPasteBtn" type="button">چسباندن از کلیپ‌بورد</button>
+          <button class="btn btn-primary" id="manualSubmit" type="button">اتصال با این کد</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- راهنما و نصب -->
+  <div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
+    <div class="modal-backdrop" data-close-help></div>
+    <div class="modal-panel help-panel">
+      <button class="modal-close" id="helpClose" type="button" aria-label="بستن راهنما">×</button>
+      <p class="kicker">راهنما</p>
+      <h2 id="helpTitle">اتصال و نصب</h2>
+
+      <div class="help-grid">
+        <section>
+          <h3>چطور وصل شوم؟</h3>
+          <ul>
+            <li>هر دو دستگاه روی یک وای‌فای یا هات‌اسپات باشند. اینترنت لازم نیست.</li>
+            <li>روی رایانه «ارسال فایل» یا «دریافت فایل» را بزن تا کد اتصال را نشان دهد.</li>
+            <li>روی گوشی هم «ارسال فایل» یا «دریافت فایل» را بزن و دوربین را روبه‌روی کد رایانه بگیر. گوشی بلافاصله کد تازه‌ای نشان می‌دهد؛ همان لحظه روی رایانه «اسکن کد تازه» را بزن و کد گوشی را بگیر. چون سروری در کار نیست، تبادل کد دو اسکن دارد.</li>
+            <li>اگر دوربین رایانه کار نکرد، روی گوشی «کپی کد» را بزن و کد را در کادر «کد را دستی وارد کن» روی رایانه بچسبان. زمان کافی داری و اتصال قطع نمی‌شود.</li>
+            <li>کد ۶ رقمی باید روی هر دو دستگاه یکی باشد؛ فقط در این صورت تأیید کن.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>نصب روی دستگاه</h3>
+          <ul>
+            <li><strong>اندروید:</strong> در Chrome، منوی سه‌نقطه ← «Install app» یا «Add to Home screen».</li>
+            <li><strong>ویندوز:</strong> در Chrome یا Edge، آیکون نصب داخل نوار آدرس را بزن.</li>
+            <li>بعد از نصب، اپ بدون اینترنت هم باز می‌شود.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>حریم و داده</h3>
+          <ul>
+            <li>اپ هیچ سرور، STUN یا TURN اینترنتی ندارد؛ فقط نشانی‌های شبکهٔ محلی پذیرفته می‌شوند.</li>
+            <li>اگر VPN مسیر شبکهٔ محلی را ببندد، اتصال برقرار نمی‌شود؛ اپ به‌جای استفاده از دادهٔ سیم‌کارت، خطا نشان می‌دهد.</li>
+            <li>مرورگر نمی‌تواند سوکت را مستقیماً به وای‌فای قفل کند. برای قفل سیستمی روی وای‌فای و دور زدن VPN، نسخهٔ بومی (APK/EXE) لازم است.</li>
+            <li>ارتباط با DTLS رمزنگاری می‌شود و هیچ فایلی به سرور فرستاده نمی‌شود.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>اگر وصل نشد</h3>
+          <ul>
+            <li>مطمئن شو هر دو دستگاه روی یک شبکه هستند و «جداسازی کاربران» (Client isolation) در هات‌اسپات خاموش است.</li>
+            <li>اگر VPN روشن است، دسترسی شبکهٔ محلی را آزاد کن یا موقتاً خاموشش کن.</li>
+            <li>صفحه را ببند و از اول امتحان کن.</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="help-foot">
+        <button class="btn btn-primary" id="helpInstallBtn" type="button">نصب روی این دستگاه</button>
+        <button class="btn btn-quiet" id="helpDoneBtn" type="button">فهمیدم</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+  <div class="sr-only" id="liveRegion" aria-live="polite"></div>
+
+  <script src="/vendor/qrcode.js" defer></script>
+  <script src="/vendor/jsQR.js" defer></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>
