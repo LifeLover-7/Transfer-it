@@ -8,6 +8,8 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
@@ -34,6 +36,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.InterfaceAddress;
@@ -85,6 +88,7 @@ public class MainActivity extends Activity {
 
     private TextView statusText;
     private TextView codeText;
+    private TextView addrText;
     private TextView logText;
     private EditText ipInput;
     private EditText codeInput;
@@ -164,6 +168,13 @@ public class MainActivity extends Activity {
         codeText.setVisibility(View.GONE);
         root.addView(codeText);
 
+        addrText = new TextView(this);
+        addrText.setTextSize(14);
+        addrText.setTextColor(Color.rgb(90, 102, 120));
+        addrText.setPadding(0, 0, 0, dp(8));
+        addrText.setVisibility(View.GONE);
+        root.addView(addrText);
+
         Button hostBtn = button("دریافت فایل (نمایش کد امنیتی)", Color.rgb(37, 99, 235), Color.WHITE);
         hostBtn.setOnClickListener(v -> startHosting());
         root.addView(hostBtn);
@@ -181,7 +192,7 @@ public class MainActivity extends Activity {
 
         Button manualBtn = button("اتصال با این نشانی", Color.rgb(230, 233, 240), Color.rgb(14, 27, 44));
         manualBtn.setOnClickListener(v -> {
-            String ip = ipInput.getText().toString().trim();
+            String ip = latinDigits(ipInput.getText().toString()).trim();
             if (ip.length() == 0) {
                 setStatus("اول نشانی IP دستگاه مقابل را وارد کن.");
                 return;
@@ -305,17 +316,63 @@ public class MainActivity extends Activity {
 
     /* -------------------------------------------------------------- Hosting */
 
+    /**
+     * Private IPv4 addresses of the Wi-Fi network (the one the app is bound to).
+     * Shown while hosting so the other device can type one in when UDP discovery is
+     * blocked by a firewall, the router, or client isolation.
+     */
+    private List<String> localIPv4s() {
+        List<String> out = new ArrayList<>();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                for (Network n : cm.getAllNetworks()) {
+                    NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                    if (nc == null || !nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
+                    LinkProperties lp = cm.getLinkProperties(n);
+                    if (lp == null) continue;
+                    for (LinkAddress la : lp.getLinkAddresses()) {
+                        InetAddress a = la.getAddress();
+                        if (a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress()) {
+                            String ip = a.getHostAddress();
+                            if (ip != null && !out.contains(ip)) out.add(ip);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return out;
+    }
+
+    private static String joinOrs(List<String> items) {
+        StringBuilder b = new StringBuilder();
+        for (String s : items) {
+            if (b.length() > 0) b.append(" یا ");
+            b.append(s);
+        }
+        return b.toString();
+    }
+
     private void startHosting() {
         stopAll();
         hosting = true;
         sessionCode = String.format(java.util.Locale.US, "%06d", rnd.nextInt(1000000));
+        final List<String> addrs = localIPv4s();
         runOnUiThread(() -> {
             codeText.setVisibility(View.VISIBLE);
             codeText.setText("کد امنیتی: " + fa(sessionCode));
+            if (addrs.isEmpty()) {
+                addrText.setVisibility(View.GONE);
+            } else {
+                addrText.setVisibility(View.VISIBLE);
+                addrText.setText("نشانی این گوشی: " + joinOrs(addrs));
+            }
             pickRow.setVisibility(View.GONE);
             authRow.setVisibility(View.GONE);
         });
-        setStatus("منتظر دستگاه دیگر روی وای‌فای… روی دستگاه مقابل «ارسال فایل» را بزن.");
+        setStatus(addrs.isEmpty()
+                ? "منتظر دستگاه دیگر روی وای‌فای… روی دستگاه مقابل «ارسال فایل» را بزن."
+                : "منتظر دستگاه دیگر روی وای‌فای… اگر خودکار پیدا نشد، نشانی این گوشی را که پایین نوشته شده روی دستگاه مقابل وارد کن.");
         io.execute(this::udpResponder);
         io.execute(this::tcpServer);
     }
@@ -344,7 +401,12 @@ public class MainActivity extends Activity {
                 }
             }
         } catch (IOException e) {
-            if (hosting && discovery == ds) setStatus("پیدا کردن خودکار ممکن نشد؛ روی دستگاه مقابل نشانی IP این گوشی را وارد کن.");
+            if (hosting && discovery == ds) {
+                List<String> ips = localIPv4s();
+                setStatus(ips.isEmpty()
+                        ? "پیدا کردن خودکار ممکن نشد؛ روی دستگاه مقابل نشانی IP این گوشی را وارد کن."
+                        : "پیدا کردن خودکار ممکن نشد؛ روی دستگاه مقابل «اتصال با این نشانی» را با " + ips.get(0) + " بزن.");
+            }
         }
     }
 
@@ -565,6 +627,7 @@ public class MainActivity extends Activity {
         sessionCode = null;
         runOnUiThread(() -> {
             codeText.setVisibility(View.GONE);
+            addrText.setVisibility(View.GONE);
             authRow.setVisibility(View.GONE);
             pickRow.setVisibility(View.VISIBLE);
             statusText.setText("وصل شد به " + peer + ". حالا هر دو طرف می‌توانند فایل بفرستند.");
@@ -780,6 +843,7 @@ public class MainActivity extends Activity {
         out = null;
         runOnUiThread(() -> {
             codeText.setVisibility(View.GONE);
+            addrText.setVisibility(View.GONE);
             authRow.setVisibility(View.GONE);
             pickRow.setVisibility(View.GONE);
         });
