@@ -357,6 +357,7 @@ sealed class MainForm : Form
             pickBtn.Visible = false;
             authFlow.Visible = false;
         });
+        Log("پورت‌های TCP 47820 و UDP 47821 باز است. اگر ویندوز پنجرهٔ فایروال نشان داد، برای هر دو شبکه Allow را بزن.");
         _ = Task.Run(UdpResponderAsync);
         _ = Task.Run(TcpServerAsync);
         await Task.CompletedTask;
@@ -457,7 +458,7 @@ sealed class MainForm : Form
         var target = await DiscoverAsync();
         if (target == null)
         {
-            SetStatus("دستگاهی پیدا نشد. مطمئن شو روی گوشی «دریافت فایل» را زده و هر دو روی یک وای‌فای هستند؛ یا نشانی IP گوشی را وارد کن.");
+            SetStatus("دستگاهی پیدا نشد. مطمئن شو روی گوشی «دریافت فایل» را زده، هر دو روی یک وای‌فای هستند و VPN گوشی خاموش است؛ یا نشانی IP گوشی را که روی صفحهٔ آن نوشته شده وارد کن.");
             return;
         }
         await ConnectToAsync(target);
@@ -605,7 +606,7 @@ sealed class MainForm : Form
         }
         catch (Exception)
         {
-            SetStatus("به دستگاه مقابل وصل نشد. مطمئن شو هر دو روی یک وای‌فای هستند.");
+            SetStatus("به دستگاه مقابل وصل نشد. مطمئن شو هر دو روی یک وای‌فای هستند، VPN گوشی خاموش است و در ویندوز به Pul اجازهٔ فایروال داده شده.");
         }
     }
 
