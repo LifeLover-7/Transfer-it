@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         if (Build.MODEL != null && Build.MODEL.length() > 0) localName = Build.MODEL;
         buildUi();
-        bindWifi();
+        bindWifi(true);
     }
 
     @Override
@@ -288,12 +288,12 @@ public class MainActivity extends Activity {
     /* ------------------------------------------------------------ Wi-Fi only */
 
     @SuppressWarnings("deprecation")
-    private void bindWifi() {
+    private boolean bindWifi(boolean announce) {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             if (cm == null) {
-                setStatus("سرویس شبکه در دسترس نیست.");
-                return;
+                if (announce) setStatus("سرویس شبکه در دسترس نیست.");
+                return false;
             }
             Network wifi = null;
             for (Network n : cm.getAllNetworks()) {
@@ -305,13 +305,28 @@ public class MainActivity extends Activity {
             }
             if (wifi != null) {
                 cm.bindProcessToNetwork(wifi);
-                setStatus("آماده است. اپ فقط از وای‌فای استفاده می‌کند، نه دادهٔ همراه.");
-            } else {
-                setStatus("وای‌فای وصل نیست. هر دو دستگاه را به یک وای‌فای یا هات‌اسپات وصل کن.");
+                if (announce) setStatus("آماده است. اپ فقط از وای‌فای استفاده می‌کند، نه دادهٔ همراه.");
+                return true;
             }
+            if (announce) setStatus("وای‌فای وصل نیست. هر دو دستگاه را به یک وای‌فای یا هات‌اسپات وصل کن.");
         } catch (Throwable t) {
-            setStatus("وای‌فای بررسی نشد؛ اگر اتصال برقرار نشد وای‌فای را روشن و اپ را دوباره باز کن.");
+            if (announce) setStatus("وای‌فای بررسی نشد؛ اگر اتصال برقرار نشد وای‌فای را روشن و اپ را دوباره باز کن.");
         }
+        return false;
+    }
+
+    /** A VPN on the phone reroutes LAN traffic and is the most common reason nothing connects. */
+    @SuppressWarnings("deprecation")
+    private boolean vpnActive() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            for (Network n : cm.getAllNetworks()) {
+                NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
     }
 
     /* -------------------------------------------------------------- Hosting */
@@ -356,6 +371,9 @@ public class MainActivity extends Activity {
     private void startHosting() {
         stopAll();
         hosting = true;
+        // Re-bind on every attempt: the Wi-Fi network may have changed since the app opened.
+        boolean wifi = bindWifi(false);
+        boolean vpn = vpnActive();
         sessionCode = String.format(java.util.Locale.US, "%06d", rnd.nextInt(1000000));
         final List<String> addrs = localIPv4s();
         runOnUiThread(() -> {
@@ -370,9 +388,15 @@ public class MainActivity extends Activity {
             pickRow.setVisibility(View.GONE);
             authRow.setVisibility(View.GONE);
         });
-        setStatus(addrs.isEmpty()
-                ? "منتظر دستگاه دیگر روی وای‌فای… روی دستگاه مقابل «ارسال فایل» را بزن."
-                : "منتظر دستگاه دیگر روی وای‌فای… اگر خودکار پیدا نشد، نشانی این گوشی را که پایین نوشته شده روی دستگاه مقابل وارد کن.");
+        if (vpn) {
+            setStatus("VPN روی گوشی روشن است و جلوی اتصال روی وای‌فای را می‌گیرد؛ خاموشش کن. برنامه منتظر دستگاه دیگر است…");
+        } else if (!wifi) {
+            setStatus("وای‌فای وصل نیست؛ گوشی و رایانه را به یک وای‌فای یا هات‌اسپات وصل کن. برنامه منتظر دستگاه دیگر است…");
+        } else if (addrs.isEmpty()) {
+            setStatus("منتظر دستگاه دیگر روی وای‌فای… روی دستگاه مقابل «ارسال فایل» را بزن.");
+        } else {
+            setStatus("منتظر دستگاه دیگر روی وای‌فای… اگر خودکار پیدا نشد، نشانی این گوشی را که پایین نوشته شده روی دستگاه مقابل وارد کن.");
+        }
         io.execute(this::udpResponder);
         io.execute(this::tcpServer);
     }
@@ -469,11 +493,14 @@ public class MainActivity extends Activity {
 
     private void startSending() {
         stopAll();
+        bindWifi(false);
         setStatus("در حال جستجوی دستگاه روی وای‌فای…");
         io.execute(() -> {
             InetSocketAddress target = discover();
             if (target == null) {
-                setStatus("دستگاهی پیدا نشد. مطمئن شو روی دستگاه مقابل «دریافت فایل» را زده و هر دو روی یک وای‌فای هستند؛ یا نشانی IP آن را وارد کن.");
+                String msg = "دستگاهی پیدا نشد. مطمئن شو روی دستگاه مقابل «دریافت فایل» را زده و هر دو روی یک وای‌فای هستند؛ یا نشانی IP آن را که روی صفحهٔ دستگاه مقابل نوشته شده وارد کن.";
+                if (vpnActive()) msg = "VPN روی گوشی روشن است؛ خاموشش کن و دوباره «ارسال فایل» را بزن. " + msg;
+                setStatus(msg);
                 return;
             }
             connectTo(target);
@@ -565,7 +592,9 @@ public class MainActivity extends Activity {
                 codeInput.requestFocus();
             });
         } catch (IOException e) {
-            setStatus("به دستگاه مقابل وصل نشد. مطمئن شو هر دو روی یک وای‌فای هستند.");
+            String msg = "به دستگاه مقابل وصل نشد. مطمئن شو هر دو روی یک وای‌فای هستند، VPN گوشی خاموش است و در ویندوز به برنامهٔ Pul اجازهٔ فایروال داده شده.";
+            if (vpnActive()) msg = "VPN گوشی روشن است؛ خاموشش کن. " + msg;
+            setStatus(msg);
         }
     }
 
