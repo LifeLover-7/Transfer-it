@@ -25,3 +25,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // Pure-Java QR decoder used by the "scan QR" button; no Play Services, works offline.
+    implementation("com.google.zxing:core:3.5.3")
+}
