@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
     private GradientDrawable roundBg(int color, float radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(radiusDp));
+        d.setCornerRadius(radiusDp * getResources().getDisplayMetrics().density);
         return d;
     }
 
