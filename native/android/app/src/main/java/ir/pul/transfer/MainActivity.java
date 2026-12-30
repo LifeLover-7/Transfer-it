@@ -1,12 +1,19 @@
 package ir.pul.transfer;
 
 import android.app.Activity;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
@@ -23,11 +30,20 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.MimeTypeMap;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.LuminanceSource;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.Result;
+import com.google.zxing.common.HybridBinarizer;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -47,6 +63,7 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -68,6 +85,7 @@ public class MainActivity extends Activity {
     private static final int TCP_PORT = 47820;
     private static final int UDP_PORT = 47821;
     private static final int REQ_PICK = 41;
+    private static final int REQ_SCAN = 42;
     private static final String DISCOVER = "PUL1?";
     private static final String REPLY = "PUL1!";
 
@@ -85,6 +103,7 @@ public class MainActivity extends Activity {
     private volatile DatagramSocket discovery;
     private String localName = "گوشی";
     private int fileCounter = 0;
+    private File scanFile;
 
     private TextView statusText;
     private TextView codeText;
@@ -94,6 +113,21 @@ public class MainActivity extends Activity {
     private EditText codeInput;
     private LinearLayout authRow;
     private LinearLayout pickRow;
+    private LinearLayout sessionCard;
+    private LinearLayout filesBox;
+    private TextView filesTitle;
+
+    // Shared palette (same as the Windows app's Theme.cs)
+    private static final int C_PAPER = Color.rgb(246, 241, 231);
+    private static final int C_INK = Color.rgb(16, 30, 50);
+    private static final int C_MUTED = Color.rgb(98, 112, 132);
+    private static final int C_COBALT = Color.rgb(45, 104, 255);
+    private static final int C_NAVY = Color.rgb(15, 28, 48);
+    private static final int C_LIME = Color.rgb(202, 242, 88);
+    private static final int C_CHIP = Color.rgb(238, 242, 250);
+    private static final int C_CHIP_EDGE = Color.rgb(214, 222, 236);
+    private static final int C_LINE = Color.rgb(233, 227, 214);
+    private static final int C_HINT = Color.rgb(150, 160, 175);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,6 +135,7 @@ public class MainActivity extends Activity {
         if (Build.MODEL != null && Build.MODEL.length() > 0) localName = Build.MODEL;
         buildUi();
         bindWifi(true);
+        refreshFiles();
     }
 
     @Override
@@ -116,81 +151,159 @@ public class MainActivity extends Activity {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    private GradientDrawable roundBg(int color, float radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
     private Button button(String label, int bg, int fg) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(17);
+        b.setTextSize(16);
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(fg);
-        b.setBackgroundColor(bg);
+        b.setBackground(roundBg(bg, 16));
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setElevation(dp(1));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(54));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
         lp.topMargin = dp(10);
         b.setLayoutParams(lp);
         return b;
+    }
+
+    /** White rounded chip button (soft grey-blue with a hairline edge). */
+    private Button chipButton(String label, int fg) {
+        Button b = button(label, C_CHIP, fg);
+        GradientDrawable bg = roundBg(C_CHIP, 16);
+        bg.setStroke(Math.max(1, dp(1)), C_CHIP_EDGE);
+        b.setBackground(bg);
+        return b;
+    }
+
+    /** Rounded white card that stacks its children vertically. */
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(roundBg(Color.WHITE, 22));
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        c.setElevation(dp(1));
+        return c;
+    }
+
+    /** Rounded input field background with a hairline border. */
+    private GradientDrawable fieldBg() {
+        GradientDrawable d = roundBg(Color.WHITE, 14);
+        d.setStroke(Math.max(1, dp(1)), C_LINE);
+        return d;
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h, int topDp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.topMargin = dp(topDp);
+        return p;
     }
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setPadding(dp(18), dp(24), dp(18), dp(24));
-        root.setBackgroundColor(Color.rgb(247, 244, 236));
+        root.setPadding(dp(16), dp(18), dp(16), dp(28));
+        root.setBackgroundColor(C_PAPER);
+
+        /* ---- hero banner: navy panel, bridge mark on the left, title on the right ---- */
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] { Color.rgb(11, 22, 40), Color.rgb(27, 60, 110) });
+        heroBg.setCornerRadius(dp(24));
+        hero.setBackground(heroBg);
+        hero.setPadding(dp(16), dp(16), dp(16), dp(16));
+        hero.setElevation(dp(2));
+
+        LinearLayout heroText = new LinearLayout(this);
+        heroText.setOrientation(LinearLayout.VERTICAL);
+        heroText.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView title = new TextView(this);
         title.setText("پل");
         title.setTextSize(28);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.rgb(14, 27, 44));
-        root.addView(title);
+        title.setTextColor(Color.WHITE);
+        heroText.addView(title);
 
         TextView sub = new TextView(this);
         sub.setText("انتقال مستقیم فایل روی وای‌فای یا هات‌اسپات، بدون اینترنت. هر دو دستگاه روی یک شبکه باشند و روی هر دو این برنامه باز باشد.");
-        sub.setTextSize(14);
-        sub.setTextColor(Color.rgb(90, 102, 120));
-        sub.setPadding(0, dp(6), 0, dp(6));
-        root.addView(sub);
+        sub.setTextSize(12.5f);
+        sub.setTextColor(Color.rgb(214, 224, 240));
+        sub.setLineSpacing(dp(1), 1.1f);
+        sub.setPadding(0, dp(4), 0, 0);
+        heroText.addView(sub);
+        hero.addView(heroText);
 
+        BridgeView bridge = new BridgeView(this);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(102), dp(72));
+        blp.setMarginStart(dp(10));
+        bridge.setLayoutParams(blp);
+        hero.addView(bridge);
+        root.addView(hero, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+
+        /* ---- live status ---- */
+        LinearLayout statusCard = card();
         statusText = new TextView(this);
         statusText.setText("در حال آماده‌سازی…");
         statusText.setTextSize(15);
-        statusText.setTextColor(Color.rgb(14, 27, 44));
-        statusText.setPadding(0, dp(10), 0, dp(4));
-        root.addView(statusText);
+        statusText.setTypeface(Typeface.DEFAULT_BOLD);
+        statusText.setTextColor(C_INK);
+        statusText.setLineSpacing(dp(1), 1.12f);
+        statusCard.addView(statusText);
+        root.addView(statusCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
-        codeText = new TextView(this);
-        codeText.setTextSize(30);
-        codeText.setTypeface(Typeface.DEFAULT_BOLD);
-        codeText.setTextColor(Color.rgb(37, 99, 235));
-        codeText.setGravity(Gravity.CENTER);
-        codeText.setPadding(0, dp(8), 0, dp(8));
-        codeText.setVisibility(View.GONE);
-        root.addView(codeText);
+        /* ---- actions card ---- */
+        LinearLayout startCard = card();
 
-        addrText = new TextView(this);
-        addrText.setTextSize(14);
-        addrText.setTextColor(Color.rgb(90, 102, 120));
-        addrText.setPadding(0, 0, 0, dp(8));
-        addrText.setVisibility(View.GONE);
-        root.addView(addrText);
-
-        Button hostBtn = button("دریافت فایل (نمایش کد امنیتی)", Color.rgb(37, 99, 235), Color.WHITE);
+        Button hostBtn = button("دریافت فایل در این دستگاه", C_COBALT, Color.WHITE);
         hostBtn.setOnClickListener(v -> startHosting());
-        root.addView(hostBtn);
+        startCard.addView(hostBtn);
 
-        Button sendBtn = button("ارسال فایل (پیدا کردن دستگاه)", Color.rgb(15, 27, 45), Color.WHITE);
+        Button sendBtn = button("ارسال فایل به دستگاه دیگر", C_NAVY, Color.WHITE);
         sendBtn.setOnClickListener(v -> startSending());
-        root.addView(sendBtn);
+        startCard.addView(sendBtn);
+
+        Button scanBtn = chipButton("اسکن QR رایانه (اتصال سریع)", C_INK);
+        scanBtn.setOnClickListener(v -> scanQr());
+        startCard.addView(scanBtn);
+
+        LinearLayout manualRow = new LinearLayout(this);
+        manualRow.setOrientation(LinearLayout.HORIZONTAL);
+        manualRow.setGravity(Gravity.CENTER_VERTICAL);
+        manualRow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
         ipInput = new EditText(this);
-        ipInput.setHint("نشانی دستگاه مقابل، مثلاً 192.168.43.1 (اختیاری)");
+        ipInput.setHint("نشانی دستگاه مقابل، مثلاً 192.168.43.1");
+        ipInput.setHintTextColor(C_HINT);
         ipInput.setInputType(InputType.TYPE_CLASS_TEXT);
         ipInput.setTextSize(14);
+        ipInput.setTextColor(C_INK);
         ipInput.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        root.addView(ipInput);
+        ipInput.setBackground(fieldBg());
+        ipInput.setPadding(dp(12), dp(8), dp(12), dp(8));
+        ipInput.setSingleLine(true);
+        manualRow.addView(ipInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
 
-        Button manualBtn = button("اتصال با این نشانی", Color.rgb(230, 233, 240), Color.rgb(14, 27, 44));
+        Button manualBtn = chipButton("اتصال با این نشانی", C_INK);
+        manualBtn.setTextSize(14);
+        manualBtn.setPadding(dp(12), 0, dp(12), 0);
+        manualBtn.setMinWidth(0);
+        manualBtn.setMinimumWidth(0);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        mlp.setMarginStart(dp(8));
+        manualBtn.setLayoutParams(mlp);
         manualBtn.setOnClickListener(v -> {
             String ip = latinDigits(ipInput.getText().toString()).trim();
             if (ip.length() == 0) {
@@ -199,40 +312,156 @@ public class MainActivity extends Activity {
             }
             io.execute(() -> connectTo(new InetSocketAddress(ip, TCP_PORT)));
         });
-        root.addView(manualBtn);
+        manualRow.addView(manualBtn);
+        startCard.addView(manualRow, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 2));
 
         authRow = new LinearLayout(this);
         authRow.setOrientation(LinearLayout.VERTICAL);
         authRow.setVisibility(View.GONE);
         codeInput = new EditText(this);
         codeInput.setHint("کد ۶ رقمی که روی دستگاه دیگر است");
+        codeInput.setHintTextColor(C_HINT);
         codeInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         codeInput.setTextSize(18);
+        codeInput.setTextColor(C_INK);
+        codeInput.setTypeface(Typeface.DEFAULT_BOLD);
         codeInput.setGravity(Gravity.CENTER);
-        authRow.addView(codeInput);
-        Button confirmBtn = button("تأیید کد و اتصال", Color.rgb(37, 99, 235), Color.WHITE);
+        codeInput.setBackground(fieldBg());
+        codeInput.setPadding(dp(12), dp(8), dp(12), dp(8));
+        codeInput.setSingleLine(true);
+        authRow.addView(codeInput, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
+        Button confirmBtn = button("تأیید کد و اتصال", C_COBALT, Color.WHITE);
         confirmBtn.setOnClickListener(v -> sendAuth());
         authRow.addView(confirmBtn);
-        root.addView(authRow);
+        startCard.addView(authRow);
 
         pickRow = new LinearLayout(this);
+        pickRow.setOrientation(LinearLayout.VERTICAL);
         pickRow.setVisibility(View.GONE);
-        Button pickBtn = button("انتخاب فایل برای ارسال", Color.rgb(163, 230, 53), Color.rgb(14, 27, 44));
+        Button pickBtn = button("انتخاب فایل برای ارسال", C_LIME, C_INK);
         pickBtn.setOnClickListener(v -> pickFiles());
         pickRow.addView(pickBtn);
-        root.addView(pickRow);
+        startCard.addView(pickRow);
 
+        root.addView(startCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+
+        /* ---- session card: 6-digit code + own address while hosting ---- */
+        sessionCard = card();
+        sessionCard.setVisibility(View.GONE);
+
+        codeText = new TextView(this);
+        codeText.setTextSize(30);
+        codeText.setTypeface(Typeface.DEFAULT_BOLD);
+        codeText.setTextColor(C_COBALT);
+        codeText.setGravity(Gravity.CENTER);
+        codeText.setPadding(0, dp(6), 0, dp(6));
+        codeText.setVisibility(View.GONE);
+        sessionCard.addView(codeText);
+
+        addrText = new TextView(this);
+        addrText.setTextSize(14);
+        addrText.setTextColor(C_MUTED);
+        addrText.setGravity(Gravity.CENTER);
+        addrText.setPadding(0, 0, 0, dp(4));
+        addrText.setVisibility(View.GONE);
+        sessionCard.addView(addrText);
+        root.addView(sessionCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+
+        /* ---- received files ---- */
+        filesTitle = new TextView(this);
+        filesTitle.setText("فایل‌های دریافتی");
+        filesTitle.setTextSize(17);
+        filesTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        filesTitle.setTextColor(C_INK);
+        filesTitle.setPadding(dp(4), dp(20), dp(4), dp(8));
+        root.addView(filesTitle);
+
+        filesBox = new LinearLayout(this);
+        filesBox.setOrientation(LinearLayout.VERTICAL);
+        filesBox.setBackground(roundBg(Color.WHITE, 22));
+        int fp = dp(12);
+        filesBox.setPadding(fp, dp(6), fp, dp(6));
+        filesBox.setElevation(dp(1));
+        root.addView(filesBox);
+
+        /* ---- event log ---- */
         logText = new TextView(this);
         logText.setTextSize(13);
         logText.setTextColor(Color.rgb(60, 72, 90));
-        logText.setPadding(0, dp(12), 0, 0);
+        GradientDrawable logBg = roundBg(Color.WHITE, 18);
+        logBg.setStroke(Math.max(1, dp(1)), C_LINE);
+        logText.setBackground(logBg);
+        logText.setPadding(dp(12), dp(10), dp(12), dp(10));
+        logText.setLineSpacing(dp(1), 1.15f);
         logText.setVisibility(View.GONE);
-        root.addView(logText);
+        root.addView(logText, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(247, 244, 236));
+        scroll.setBackgroundColor(C_PAPER);
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    /** The suspension-bridge mark drawn in lime on the navy hero banner. */
+    private static final class BridgeView extends android.view.View {
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint faint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint refl = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path cable = new Path();
+
+        BridgeView(Context c) {
+            super(c);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setColor(C_LIME);
+            stroke.setStrokeCap(Paint.Cap.ROUND);
+            stroke.setStrokeJoin(Paint.Join.ROUND);
+            faint.setStyle(Paint.Style.STROKE);
+            faint.setColor(Color.argb(150, 202, 242, 88));
+            faint.setStrokeCap(Paint.Cap.ROUND);
+            refl.setStyle(Paint.Style.STROKE);
+            refl.setColor(Color.argb(80, 202, 242, 88));
+            refl.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            // Geometry is designed in a 150 x 88 box and scaled to the view.
+            float sx = w / 150f, sy = h / 88f;
+            float deck = 74f * sy;
+            float top = 12f * sy;
+            float low = deck - 10f * sy;
+            float t1 = 32f * sx;
+            float t2 = 118f * sx;
+
+            stroke.setStrokeWidth(Math.max(1.6f, 2.2f * sx));
+            canvas.drawLine(0, deck, w, deck, stroke);
+            canvas.drawLine(0, deck, t1, top, stroke);
+            canvas.drawLine(t2, top, w, deck, stroke);
+
+            stroke.setStrokeWidth(Math.max(3f, 4.5f * sx));
+            canvas.drawLine(t1, top, t1, deck, stroke);
+            canvas.drawLine(t2, top, t2, deck, stroke);
+
+            stroke.setStrokeWidth(Math.max(2f, 2.6f * sx));
+            cable.reset();
+            cable.moveTo(t1, top);
+            cable.cubicTo(t1 + (t2 - t1) * 0.22f, low, t2 - (t2 - t1) * 0.22f, low, t2, top);
+            canvas.drawPath(cable, stroke);
+
+            faint.setStrokeWidth(Math.max(1f, 1.6f * sx));
+            for (int i = 1; i <= 5; i++) {
+                float u = i / 6f;
+                float tx = t1 + (t2 - t1) * u;
+                float cy = top * ((1 - u) * (1 - u) * (1 - u) + u * u * u) + 3f * low * u * (1f - u);
+                canvas.drawLine(tx, cy, tx, deck, faint);
+            }
+
+            refl.setStrokeWidth(Math.max(1.5f, 2.2f * sx));
+            canvas.drawLine(w * 0.16f, deck + 7f * sy, w * 0.84f, deck + 7f * sy, refl);
+            canvas.drawLine(w * 0.32f, deck + 12f * sy, w * 0.68f, deck + 12f * sy, refl);
+        }
     }
 
     private void setStatus(String s) {
@@ -377,6 +606,7 @@ public class MainActivity extends Activity {
         sessionCode = String.format(java.util.Locale.US, "%06d", rnd.nextInt(1000000));
         final List<String> addrs = localIPv4s();
         runOnUiThread(() -> {
+            sessionCard.setVisibility(View.VISIBLE);
             codeText.setVisibility(View.VISIBLE);
             codeText.setText("کد امنیتی: " + fa(sessionCode));
             if (addrs.isEmpty()) {
@@ -720,8 +950,11 @@ public class MainActivity extends Activity {
                 }
             }
             os.flush();
-            log("ذخیره شد: " + name + " (" + fa(percent(size, size)) + ")");
+            try { os.close(); } catch (IOException ignored) { }
+            os = null;
+            log("ذخیره شد: " + name + " (" + sizeText(size) + ")");
             setStatus("دریافت شد: " + name);
+            refreshFiles();
             return true;
         } finally {
             try { if (os != null) os.close(); } catch (IOException ignored) { }
@@ -824,9 +1057,273 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ------------------------------------------------------------- QR scan */
+
+    private void scanQr() {
+        Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        try {
+            // Ask the camera for a full-size photo written into our own provider
+            // (better than the tiny thumbnail some camera apps return).
+            scanFile = new File(getCacheDir(), "qr_scan.jpg");
+            if (scanFile.exists()) scanFile.delete();
+            Uri target = Uri.parse("content://ir.pul.transfer.files/qr_scan.jpg");
+            intent.putExtra(MediaStore.EXTRA_OUTPUT, target);
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, REQ_SCAN);
+        } catch (Throwable t) {
+            setStatus("دوربین باز نشد. نشانی IP رایانه را که روی صفحهٔ آن نوشته شده دستی وارد کن.");
+        }
+    }
+
+    /** Reads the full-size photo if the camera wrote it, otherwise falls back to the thumbnail. */
+    private Bitmap loadScanBitmap(Intent data) {
+        Bitmap bmp = null;
+        try {
+            if (scanFile != null && scanFile.isFile() && scanFile.length() > 0) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(scanFile.getAbsolutePath(), bounds);
+                int maxSide = Math.max(bounds.outWidth, bounds.outHeight);
+                int sample = 1;
+                while (maxSide / sample > 1600) sample *= 2;
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sample;
+                bmp = BitmapFactory.decodeFile(scanFile.getAbsolutePath(), opts);
+            }
+        } catch (Throwable ignored) { }
+        if (bmp == null && data != null && data.getExtras() != null) {
+            Object thumb = data.getExtras().get("data");
+            if (thumb instanceof Bitmap) bmp = (Bitmap) thumb;
+        }
+        return bmp;
+    }
+
+    private static String decodeQr(Bitmap bmp) {
+        if (bmp == null) return null;
+        int w = bmp.getWidth();
+        int h = bmp.getHeight();
+        if (w <= 0 || h <= 0) return null;
+        int[] px = new int[w * h];
+        bmp.getPixels(px, 0, w, 0, 0, w, h);
+        LuminanceSource source = new RGBLuminanceSource(w, h, px);
+        BinaryBitmap bb = new BinaryBitmap(new HybridBinarizer(source));
+        try {
+            Result r = new MultiFormatReader().decode(bb);
+            return r == null ? null : r.getText();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Accepts pul://<ip>:<port> (the code the Windows app shows in receive mode). */
+    private static InetSocketAddress parsePulLink(String text) {
+        if (text == null) return null;
+        String t = text.trim();
+        if (!t.startsWith("pul://")) return null;
+        t = t.substring(6);
+        int slash = t.indexOf('/');
+        if (slash >= 0) t = t.substring(0, slash);
+        String host = t;
+        int port = TCP_PORT;
+        int colon = t.lastIndexOf(':');
+        if (colon > 0) {
+            host = t.substring(0, colon);
+            try {
+                port = Integer.parseInt(t.substring(colon + 1));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            if (port <= 0 || port > 65535) return null;
+        }
+        host = host.trim();
+        if (host.length() == 0 || host.contains(" ") || host.contains("/")) return null;
+        return new InetSocketAddress(host, port);
+    }
+
+    /* ------------------------------------------------------- Received files */
+
+    private static long parseLongSafe(String s) {
+        try {
+            return Long.parseLong(s);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static String sizeText(long bytes) {
+        if (bytes < 1024) return fa(bytes + " بایت");
+        if (bytes < 1024 * 1024) return fa(String.format(java.util.Locale.US, "%.1f", bytes / 1024.0)) + " کیلوبایت";
+        if (bytes < 1024L * 1024 * 1024) return fa(String.format(java.util.Locale.US, "%.1f", bytes / 1048576.0)) + " مگابایت";
+        return fa(String.format(java.util.Locale.US, "%.2f", bytes / 1073741824.0)) + " گیگابایت";
+    }
+
+    private void refreshFiles() {
+        io.execute(() -> {
+            final List<String[]> rows = new ArrayList<>();
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    String[] proj = {
+                            MediaStore.Downloads._ID,
+                            MediaStore.Downloads.DISPLAY_NAME,
+                            MediaStore.Downloads.SIZE
+                    };
+                    String[] args = { Environment.DIRECTORY_DOWNLOADS + "/Pul%" };
+                    try (Cursor c = getContentResolver().query(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, proj,
+                            MediaStore.Downloads.RELATIVE_PATH + " LIKE ?", args,
+                            MediaStore.Downloads.DATE_MODIFIED + " DESC")) {
+                        if (c != null) {
+                            while (c.moveToNext()) {
+                                String n = c.getString(1);
+                                if (n == null) continue;
+                                long id = c.getLong(0);
+                                long sz = c.isNull(2) ? 0 : c.getLong(2);
+                                rows.add(new String[] { String.valueOf(id), n, String.valueOf(sz) });
+                            }
+                        }
+                    }
+                } else {
+                    File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Pul");
+                    File[] fs = dir.listFiles();
+                    if (fs != null) {
+                        Arrays.sort(fs, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                        for (File f : fs) {
+                            if (f.isFile()) {
+                                rows.add(new String[] { f.getAbsolutePath(), f.getName(), String.valueOf(f.length()) });
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) { }
+            runOnUiThread(() -> renderFiles(rows));
+        });
+    }
+
+    private void renderFiles(List<String[]> rows) {
+        if (filesBox == null) return;
+        filesBox.removeAllViews();
+        if (rows.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("هنوز فایلی دریافت نشده است؛ فایل‌های دریافتی اینجا فهرست می‌شوند و می‌توانی باز یا حذفشان کنی.");
+            empty.setTextSize(14);
+            empty.setTextColor(C_MUTED);
+            empty.setLineSpacing(dp(1), 1.12f);
+            empty.setPadding(dp(4), dp(10), dp(4), dp(10));
+            filesBox.addView(empty);
+            return;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            final String[] row = rows.get(i);
+            if (i > 0) {
+                View divider = new View(this);
+                divider.setBackgroundColor(C_LINE);
+                filesBox.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+            }
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(0, dp(8), 0, dp(8));
+
+            TextView name = new TextView(this);
+            name.setText(row[1] + "\n" + sizeText(parseLongSafe(row[2])) + "  ·  برای باز کردن بزن");
+            name.setTextSize(14);
+            name.setTextColor(C_INK);
+            name.setLineSpacing(dp(1), 1.12f);
+            name.setPadding(0, dp(4), 0, dp(4));
+            name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            name.setOnClickListener(v -> openReceived(row));
+            line.addView(name);
+
+            Button del = new Button(this);
+            del.setText("حذف");
+            del.setTextSize(13);
+            del.setAllCaps(false);
+            del.setTypeface(Typeface.DEFAULT_BOLD);
+            del.setTextColor(Color.rgb(196, 48, 62));
+            del.setBackground(roundBg(Color.rgb(253, 235, 237), 12));
+            del.setMinWidth(0);
+            del.setMinimumWidth(0);
+            del.setMinHeight(0);
+            del.setMinimumHeight(0);
+            del.setPadding(0, 0, 0, 0);
+            del.setLayoutParams(new LinearLayout.LayoutParams(dp(64), dp(40)));
+            del.setOnClickListener(v -> deleteReceived(row));
+            line.addView(del);
+
+            filesBox.addView(line);
+        }
+    }
+
+    private static String mimeOf(String name) {
+        String clean = name == null ? "" : name;
+        int dot = clean.lastIndexOf('.');
+        if (dot > 0 && dot < clean.length() - 1) {
+            String m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(clean.substring(dot + 1).toLowerCase(java.util.Locale.US));
+            if (m != null && m.length() > 0) return m;
+        }
+        return "*/*";
+    }
+
+    private void openReceived(String[] row) {
+        try {
+            Uri uri;
+            if (Build.VERSION.SDK_INT >= 29) {
+                uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, Long.parseLong(row[0]));
+            } else {
+                uri = Uri.parse("content://ir.pul.transfer.files/" + Uri.encode(row[1]));
+            }
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, mimeOf(row[1]));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            Toast.makeText(this, "برنامه‌ای برای باز کردن این نوع فایل پیدا نشد.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void deleteReceived(String[] row) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                Uri uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, Long.parseLong(row[0]));
+                getContentResolver().delete(uri, null, null);
+            } else {
+                File f = new File(row[0]);
+                if (f.isFile()) f.delete();
+            }
+        } catch (Throwable ignored) { }
+        refreshFiles();
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_SCAN) {
+            if (resultCode != RESULT_OK) return;
+            final Bitmap bmp = loadScanBitmap(data);
+            if (bmp == null) {
+                setStatus("عکسی از دوربین گرفته نشد؛ دوباره «اسکن QR» را بزن.");
+                return;
+            }
+            setStatus("در حال خواندن QR…");
+            io.execute(() -> {
+                String text = decodeQr(bmp);
+                try { if (scanFile != null) scanFile.delete(); } catch (Throwable ignored) { }
+                if (text == null) {
+                    setStatus("QR خوانده نشد. دوربین را روبه‌روی کد بگیر و طوری که کد کامل و واضح باشد عکس بگیر؛ یا نشانی IP را دستی وارد کن.");
+                    return;
+                }
+                final InetSocketAddress target = parsePulLink(text);
+                if (target == null) {
+                    setStatus("این QR مربوط به برنامهٔ پل نیست.");
+                    return;
+                }
+                runOnUiThread(() -> ipInput.setText(target.getHostString()));
+                stopAll();
+                bindWifi(false);
+                connectTo(target);
+            });
+            return;
+        }
         if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null) return;
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) {
@@ -871,6 +1368,7 @@ public class MainActivity extends Activity {
         in = null;
         out = null;
         runOnUiThread(() -> {
+            sessionCard.setVisibility(View.GONE);
             codeText.setVisibility(View.GONE);
             addrText.setVisibility(View.GONE);
             authRow.setVisibility(View.GONE);

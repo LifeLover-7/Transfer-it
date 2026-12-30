@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
@@ -45,15 +46,44 @@ sealed class MainForm : Form
     readonly Label statusLabel = new();
     readonly Label codeLabel = new();
     readonly Label addrLabel = new();
-    readonly Button hostBtn = new();
-    readonly Button sendBtn = new();
+    readonly RoundButton hostBtn = new();
+    readonly RoundButton sendBtn = new();
     readonly TextBox ipBox = new();
-    readonly Button manualBtn = new();
+    readonly RoundButton manualBtn = new();
     readonly FlowLayoutPanel authFlow = new();
     readonly TextBox codeBox = new();
-    readonly Button confirmBtn = new();
-    readonly Button pickBtn = new();
+    readonly RoundButton confirmBtn = new();
+    readonly RoundButton pickBtn = new();
     readonly TextBox logBox = new();
+    readonly PictureBox qrBox = new();
+    readonly Label filesTitle = new();
+    readonly FlowLayoutPanel fileBar = new();
+    readonly RoundButton refreshBtn = new();
+    readonly RoundButton openBtn = new();
+    readonly RoundButton folderBtn = new();
+    readonly RoundButton resendBtn = new();
+    readonly RoundButton deleteBtn = new();
+    readonly ListView filesView = new();
+    readonly PictureBox previewBox = new();
+    readonly TextBox previewText = new();
+    readonly CardPanel startCard = new();
+    readonly CardPanel sessionCard = new();
+    readonly CardPanel filesCard = new();
+    readonly CardPanel logCard = new();
+    readonly FlowLayoutPanel manualRow = new();
+    readonly Panel qrRow = new();
+    readonly Label logTitle = new();
+    FieldBox ipField;
+    FieldBox codeField;
+    bool suppressPreview;
+
+    sealed class PulFile
+    {
+        public string Path;
+        public string Name;
+        public long Size;
+        public DateTime Modified;
+    }
 
     TcpListener listener;
     UdpClient discovery;
@@ -72,36 +102,59 @@ sealed class MainForm : Form
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
         Font = new Font("Segoe UI", 10.5f);
-        ClientSize = new Size(640, 640);
-        MinimumSize = new Size(600, 560);
+        ClientSize = new Size(720, 900);
+        MinimumSize = new Size(700, 640);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(247, 244, 236);
+        BackColor = Theme.Paper;
         BuildUi();
+        EnableDrop(this);
+        RefreshFiles();
         FormClosing += (s, e) => StopAll();
     }
 
     /* ------------------------------------------------------------------ UI */
 
-    static readonly Color Ink = Color.FromArgb(14, 27, 44);
-    static readonly Color Muted = Color.FromArgb(90, 102, 120);
-    static readonly Color Paper = Color.FromArgb(247, 244, 236);
-    static readonly Color Cobalt = Color.FromArgb(37, 99, 235);
+    static readonly Color Ink = Theme.Ink;
+    static readonly Color Muted = Theme.Muted;
+    static readonly Color Paper = Theme.Paper;
+    static readonly Color Cobalt = Theme.Cobalt;
 
-    static Button MakeButton(string text, Color back, Color fore)
+    static void StyleBig(RoundButton b, int width, string text, Color fill, Color hover, Color down, Color fore, Color edge = default)
     {
-        return new Button
-        {
-            Text = text,
-            Height = 48,
-            Width = 560,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = back,
-            ForeColor = fore,
-            Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
-            Cursor = Cursors.Hand,
-            Margin = new Padding(0, 0, 0, 8),
-            UseVisualStyleBackColor = false,
-        };
+        b.Text = text;
+        b.Width = width;
+        b.Height = 50;
+        b.BackColor = Color.White;
+        b.Fill = fill;
+        b.FillHover = hover;
+        b.FillDown = down;
+        b.ForeColor = fore;
+        b.Edge = edge;
+        b.Font = new Font("Segoe UI", 11.5f, FontStyle.Bold);
+        b.Radius = 16;
+        b.Margin = new Padding(0, 0, 0, 10);
+    }
+
+    static void StyleSmall(RoundButton b, int width, int height, string text, Color fill, Color hover, Color down, Color fore, Color edge = default)
+    {
+        b.Text = text;
+        b.Width = width;
+        b.Height = height;
+        b.BackColor = Color.White;
+        b.Fill = fill;
+        b.FillHover = hover;
+        b.FillDown = down;
+        b.ForeColor = fore;
+        b.Edge = edge;
+        b.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+        b.Radius = 12;
+        b.Margin = new Padding(0);
+    }
+
+    void CenterQr()
+    {
+        qrBox.Left = Math.Max(0, (qrRow.ClientSize.Width - qrBox.Width) / 2);
+        qrBox.Top = 0;
     }
 
     void BuildUi()
@@ -112,73 +165,67 @@ sealed class MainForm : Form
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             AutoScroll = true,
-            Padding = new Padding(18),
+            Padding = new Padding(20, 18, 20, 24),
             BackColor = Paper,
         };
 
-        root.Controls.Add(new Label
+        const int cardW = 620;
+        const int innerW = 588;
+
+        root.Controls.Add(new HeroPanel
         {
-            Text = "پل",
-            AutoSize = true,
-            Font = new Font("Segoe UI", 22f, FontStyle.Bold),
-            ForeColor = Ink,
-            Margin = new Padding(0, 0, 0, 2),
-        });
-        root.Controls.Add(new Label
-        {
-            Text = "انتقال مستقیم فایل روی وای‌فای یا هات‌اسپات، بدون اینترنت. هر دو دستگاه روی یک شبکه باشند و روی گوشی هم برنامهٔ پل باز باشد.",
-            AutoSize = true,
-            MaximumSize = new Size(560, 0),
-            ForeColor = Muted,
-            Margin = new Padding(0, 0, 0, 8),
+            Width = cardW,
+            Height = 156,
+            Title = "پل",
+            Tagline = "انتقال مستقیم فایل روی وای‌فای یا هات‌اسپات، بدون اینترنت. هر دو دستگاه روی یک شبکه باشند و روی گوشی هم برنامهٔ پل باز باشد.",
+            Margin = new Padding(0, 0, 0, 12),
         });
 
+        /* ---------- status card: the live status line ---------- */
+        var statusCard = new CardPanel
+        {
+            Width = cardW,
+            Padding = new Padding(18, 12, 18, 12),
+            Margin = new Padding(0, 0, 0, 12),
+        };
         statusLabel.Text = "آماده است.";
-        statusLabel.AutoSize = true;
-        statusLabel.MaximumSize = new Size(560, 0);
+        statusLabel.AutoSize = false;
+        statusLabel.Width = innerW - 12;
+        statusLabel.Height = 48;
+        statusLabel.TextAlign = ContentAlignment.MiddleRight;
         statusLabel.ForeColor = Ink;
-        statusLabel.Margin = new Padding(0, 0, 0, 8);
-        root.Controls.Add(statusLabel);
+        statusLabel.BackColor = Color.White;
+        statusLabel.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+        statusLabel.Margin = new Padding(6, 0, 0, 0);
+        statusCard.Controls.Add(statusLabel);
+        root.Controls.Add(statusCard);
 
-        codeLabel.AutoSize = true;
-        codeLabel.Font = new Font("Segoe UI", 24f, FontStyle.Bold);
-        codeLabel.ForeColor = Cobalt;
-        codeLabel.Visible = false;
-        codeLabel.Margin = new Padding(0, 0, 0, 8);
-        root.Controls.Add(codeLabel);
+        /* ---------- start card ---------- */
+        startCard.Width = cardW;
+        startCard.Padding = new Padding(16, 16, 16, 6);
+        startCard.Margin = new Padding(0, 0, 0, 12);
+        root.Controls.Add(startCard);
 
-        addrLabel.AutoSize = true;
-        addrLabel.MaximumSize = new Size(560, 0);
-        addrLabel.ForeColor = Muted;
-        addrLabel.RightToLeft = RightToLeft.No;
-        addrLabel.Visible = false;
-        addrLabel.Margin = new Padding(0, 0, 0, 8);
-        root.Controls.Add(addrLabel);
-
-        hostBtn.Text = "دریافت فایل (نمایش کد امنیتی)";
-        hostBtn.BackColor = Cobalt;
-        hostBtn.ForeColor = Color.White;
-        ApplyButtonStyle(hostBtn);
+        StyleBig(hostBtn, innerW, "دریافت فایل در این رایانه", Theme.Cobalt, Theme.CobaltHover, Theme.CobaltDown, Color.White);
         hostBtn.Click += async (s, e) => await StartHostingAsync();
-        root.Controls.Add(hostBtn);
+        startCard.Controls.Add(hostBtn);
 
-        sendBtn.Text = "ارسال فایل (پیدا کردن گوشی)";
-        sendBtn.BackColor = Color.FromArgb(15, 27, 45);
-        sendBtn.ForeColor = Color.White;
-        ApplyButtonStyle(sendBtn);
+        StyleBig(sendBtn, innerW, "ارسال فایل به دستگاه دیگر", Theme.Navy, Theme.NavyHover, Theme.NavyDown, Color.White);
         sendBtn.Click += async (s, e) => await StartSendingAsync();
-        root.Controls.Add(sendBtn);
+        startCard.Controls.Add(sendBtn);
 
-        ipBox.Width = 560;
+        manualRow.FlowDirection = FlowDirection.LeftToRight;
+        manualRow.WrapContents = false;
+        manualRow.AutoSize = true;
+        manualRow.BackColor = Color.White;
+        manualRow.Margin = new Padding(0, 2, 0, 4);
+
         ipBox.RightToLeft = RightToLeft.No;
-        ipBox.PlaceholderText = "نشانی دستگاه مقابل، مثلاً 192.168.43.1 (اختیاری)";
-        ipBox.Margin = new Padding(0, 0, 0, 8);
-        root.Controls.Add(ipBox);
+        ipBox.PlaceholderText = "نشانی دستگاه مقابل، مثلاً 192.168.43.1";
+        ipField = new FieldBox(ipBox) { Width = 396, Height = 44, Margin = new Padding(0, 0, 8, 0) };
+        manualRow.Controls.Add(ipField);
 
-        manualBtn.Text = "اتصال با این نشانی";
-        manualBtn.BackColor = Color.FromArgb(230, 233, 240);
-        manualBtn.ForeColor = Ink;
-        ApplyButtonStyle(manualBtn);
+        StyleSmall(manualBtn, 184, 44, "اتصال با این نشانی", Theme.Chip, Theme.ChipHover, Theme.ChipDown, Ink, Theme.ChipEdge);
         manualBtn.Click += async (s, e) =>
         {
             var ip = LatinDigits(ipBox.Text).Trim();
@@ -194,61 +241,182 @@ sealed class MainForm : Form
             }
             await ConnectToAsync(new IPEndPoint(addr, TcpPort));
         };
-        root.Controls.Add(manualBtn);
+        manualRow.Controls.Add(manualBtn);
+        startCard.Controls.Add(manualRow);
 
         authFlow.FlowDirection = FlowDirection.LeftToRight;
         authFlow.WrapContents = false;
         authFlow.AutoSize = true;
+        authFlow.BackColor = Color.White;
         authFlow.Visible = false;
-        authFlow.Margin = new Padding(0, 0, 0, 8);
-        codeBox.Width = 180;
+        authFlow.Margin = new Padding(0, 4, 0, 4);
         codeBox.MaxLength = 6;
         codeBox.TextAlign = HorizontalAlignment.Center;
-        codeBox.Font = new Font("Segoe UI", 16f);
+        codeBox.Font = new Font("Segoe UI", 15f, FontStyle.Bold);
         codeBox.RightToLeft = RightToLeft.No;
-        codeBox.Margin = new Padding(0, 0, 8, 0);
-        confirmBtn.Text = "تأیید کد و اتصال";
-        confirmBtn.AutoSize = true;
-        confirmBtn.Height = 40;
-        confirmBtn.BackColor = Cobalt;
-        confirmBtn.ForeColor = Color.White;
-        confirmBtn.FlatStyle = FlatStyle.Flat;
-        confirmBtn.UseVisualStyleBackColor = false;
+        codeBox.PlaceholderText = "کد ۶ رقمی";
+        codeField = new FieldBox(codeBox) { Width = 190, Height = 46, Margin = new Padding(0, 0, 8, 0) };
+        authFlow.Controls.Add(codeField);
+        StyleSmall(confirmBtn, 210, 46, "تأیید کد و اتصال", Theme.Cobalt, Theme.CobaltHover, Theme.CobaltDown, Color.White);
         confirmBtn.Click += async (s, e) => await SendAuthAsync();
-        authFlow.Controls.Add(codeBox);
         authFlow.Controls.Add(confirmBtn);
-        root.Controls.Add(authFlow);
+        startCard.Controls.Add(authFlow);
 
-        pickBtn.Text = "انتخاب فایل برای ارسال";
-        pickBtn.BackColor = Color.FromArgb(163, 230, 53);
-        pickBtn.ForeColor = Ink;
-        ApplyButtonStyle(pickBtn);
+        StyleBig(pickBtn, innerW, "انتخاب فایل برای ارسال", Theme.Lime, Theme.LimeHover, Theme.LimeDown, Ink);
         pickBtn.Visible = false;
         pickBtn.Click += (s, e) => PickFiles();
-        root.Controls.Add(pickBtn);
+        startCard.Controls.Add(pickBtn);
+
+        /* ---------- session card: 6-digit code + QR + own address ---------- */
+        sessionCard.Width = cardW;
+        sessionCard.Padding = new Padding(16, 14, 16, 14);
+        sessionCard.Visible = false;
+        root.Controls.Add(sessionCard);
+
+        codeLabel.AutoSize = false;
+        codeLabel.Width = innerW;
+        codeLabel.Height = 60;
+        codeLabel.TextAlign = ContentAlignment.MiddleCenter;
+        codeLabel.Font = new Font("Segoe UI", 26f, FontStyle.Bold);
+        codeLabel.ForeColor = Theme.Cobalt;
+        codeLabel.BackColor = Color.White;
+        codeLabel.Visible = false;
+        codeLabel.Margin = new Padding(0, 0, 0, 6);
+        sessionCard.Controls.Add(codeLabel);
+
+        qrRow.Width = innerW;
+        qrRow.Height = 216;
+        qrRow.BackColor = Color.White;
+        qrRow.RightToLeft = RightToLeft.No; // keep the QR centered regardless of RTL mirroring
+        qrRow.Visible = false;
+        qrRow.Margin = new Padding(0, 0, 0, 6);
+        qrBox.Size = new Size(210, 210);
+        qrBox.SizeMode = PictureBoxSizeMode.Zoom;
+        qrBox.BackColor = Color.White;
+        qrBox.Visible = false;
+        qrRow.Controls.Add(qrBox);
+        qrRow.Resize += (s, e) => CenterQr();
+        sessionCard.Controls.Add(qrRow);
+
+        addrLabel.AutoSize = false;
+        addrLabel.Width = innerW;
+        addrLabel.Height = 28;
+        addrLabel.TextAlign = ContentAlignment.MiddleCenter;
+        addrLabel.ForeColor = Theme.Muted;
+        addrLabel.BackColor = Color.White;
+        addrLabel.Visible = false;
+        addrLabel.Margin = new Padding(0, 2, 0, 0);
+        sessionCard.Controls.Add(addrLabel);
+
+        /* ---------- received files card ---------- */
+        filesCard.Width = cardW;
+        filesCard.Padding = new Padding(16, 14, 16, 16);
+        root.Controls.Add(filesCard);
+
+        filesTitle.AutoSize = false;
+        filesTitle.Width = innerW;
+        filesTitle.Height = 28;
+        filesTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
+        filesTitle.ForeColor = Ink;
+        filesTitle.BackColor = Color.White;
+        filesTitle.TextAlign = ContentAlignment.MiddleRight;
+        filesTitle.Margin = new Padding(0, 0, 0, 8);
+        filesTitle.Text = "فایل‌های دریافتی";
+        filesCard.Controls.Add(filesTitle);
+
+        fileBar.FlowDirection = FlowDirection.LeftToRight;
+        fileBar.WrapContents = false;
+        fileBar.AutoSize = true;
+        fileBar.BackColor = Color.White;
+        fileBar.Margin = new Padding(0, 0, 0, 10);
+        AddSmall(fileBar, refreshBtn, "تازه‌سازی", 96, () => RefreshFiles());
+        AddSmall(fileBar, openBtn, "باز کردن", 92, () => OpenSelected());
+        AddSmall(fileBar, folderBtn, "پوشه", 76, () => OpenFolder());
+        AddSmall(fileBar, resendBtn, "ارسال دوباره", 116, () => ResendSelected());
+        AddSmall(fileBar, deleteBtn, "حذف", 72, () => DeleteSelected(), true);
+        filesCard.Controls.Add(fileBar);
+
+        filesView.View = View.Details;
+        filesView.FullRowSelect = true;
+        filesView.HideSelection = false;
+        filesView.MultiSelect = true;
+        filesView.Width = innerW;
+        filesView.Height = 180;
+        filesView.BackColor = Color.White;
+        filesView.BorderStyle = BorderStyle.None;
+        filesView.Font = new Font("Segoe UI", 10f);
+        filesView.ForeColor = Ink;
+        filesView.Columns.Add("نام فایل", 300);
+        filesView.Columns.Add("حجم", 100, HorizontalAlignment.Center);
+        filesView.Columns.Add("تاریخ", 150, HorizontalAlignment.Center);
+        filesView.Margin = new Padding(0, 0, 0, 8);
+        filesView.SelectedIndexChanged += (s, e) => { if (!suppressPreview) PreviewSelected(); };
+        filesView.DoubleClick += (s, e) => OpenSelected();
+        filesCard.Controls.Add(filesView);
+
+        previewBox.Size = new Size(innerW, 180);
+        previewBox.SizeMode = PictureBoxSizeMode.Zoom;
+        previewBox.BackColor = Theme.LogPaper;
+        previewBox.BorderStyle = BorderStyle.FixedSingle;
+        previewBox.Visible = false;
+        previewBox.Margin = new Padding(0, 0, 0, 8);
+        filesCard.Controls.Add(previewBox);
+
+        previewText.Multiline = true;
+        previewText.ReadOnly = true;
+        previewText.ScrollBars = ScrollBars.Vertical;
+        previewText.Width = innerW;
+        previewText.Height = 110;
+        previewText.BackColor = Theme.LogPaper;
+        previewText.ForeColor = Ink;
+        previewText.BorderStyle = BorderStyle.None;
+        previewText.Font = new Font("Consolas", 10f);
+        previewText.Visible = false;
+        previewText.Margin = new Padding(0, 0, 0, 8);
+        filesCard.Controls.Add(previewText);
+
+        /* ---------- log card ---------- */
+        logCard.Width = cardW;
+        logCard.Padding = new Padding(16, 14, 16, 14);
+        root.Controls.Add(logCard);
+
+        logTitle.AutoSize = false;
+        logTitle.Width = innerW;
+        logTitle.Height = 22;
+        logTitle.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+        logTitle.ForeColor = Muted;
+        logTitle.BackColor = Color.White;
+        logTitle.TextAlign = ContentAlignment.MiddleRight;
+        logTitle.Margin = new Padding(0, 0, 0, 6);
+        logTitle.Text = "گزارش رویدادها";
+        logCard.Controls.Add(logTitle);
 
         logBox.Multiline = true;
         logBox.ReadOnly = true;
-        logBox.Width = 560;
-        logBox.Height = 160;
+        logBox.Width = innerW;
+        logBox.Height = 124;
         logBox.ScrollBars = ScrollBars.Vertical;
-        logBox.BackColor = Color.White;
+        logBox.BackColor = Theme.LogPaper;
         logBox.ForeColor = Ink;
-        logBox.Margin = new Padding(0, 4, 0, 0);
-        root.Controls.Add(logBox);
+        logBox.BorderStyle = BorderStyle.None;
+        logBox.Font = new Font("Segoe UI", 9.5f);
+        logBox.Margin = new Padding(0, 0, 0, 0);
+        logCard.Controls.Add(logBox);
 
         Controls.Add(root);
     }
 
-    void ApplyButtonStyle(Button b)
+    void AddSmall(FlowLayoutPanel bar, RoundButton b, string text, int width, Action onClick, bool danger = false)
     {
-        b.Height = 48;
-        b.Width = 560;
-        b.FlatStyle = FlatStyle.Flat;
-        b.Font = new Font("Segoe UI", 11.5f, FontStyle.Bold);
-        b.Cursor = Cursors.Hand;
-        b.Margin = new Padding(0, 0, 0, 8);
-        b.UseVisualStyleBackColor = false;
+        if (danger)
+            StyleSmall(b, width, 34, text, Theme.DangerSoft, Theme.DangerHover, Theme.DangerDown, Theme.Danger, Color.Empty);
+        else
+            StyleSmall(b, width, 34, text, Theme.Chip, Theme.ChipHover, Theme.ChipDown, Theme.Ink, Theme.ChipEdge);
+        b.Radius = 11;
+        b.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        b.Margin = new Padding(0, 0, 8, 0);
+        b.Click += (s, e) => onClick();
+        bar.Controls.Add(b);
     }
 
     void Ui(Action a)
@@ -343,17 +511,25 @@ sealed class MainForm : Form
         sessionCode = RandomNumberGenerator.GetInt32(0, 1000000).ToString("000000");
         hosting = true;
         var addrs = LocalIPv4Lines();
+        var qrIp = FirstLocalIPv4();
         SetStatus(addrs.Count > 0
-            ? "منتظر دستگاه دیگر روی وای‌فای… اگر خودکار پیدا نشد، نشانی این رایانه را که پایین نوشته شده روی دستگاه دیگر وارد کن."
+            ? "منتظر دستگاه دیگر روی وای‌فای… روی گوشی «اسکن QR» را بزن و دوربین را روبه‌روی کد پایین بگیر؛ یا نشانی/کد را دستی وارد کن."
             : "منتظر دستگاه دیگر روی وای‌فای… روی گوشی «ارسال فایل» را بزن.");
         Ui(() =>
         {
+            sessionCard.Visible = true;
             codeLabel.Visible = true;
             codeLabel.Text = "کد امنیتی: " + Fa(sessionCode);
             addrLabel.Visible = addrs.Count > 0;
             addrLabel.Text = addrs.Count > 0
                 ? "نشانی این رایانه: " + string.Join("  یا  ", addrs)
                 : "";
+            var oldQr = qrBox.Image;
+            qrBox.Image = qrIp != null ? QrCode.Render("pul://" + qrIp + ":" + TcpPort, 210) : null;
+            qrBox.Visible = qrIp != null;
+            qrRow.Visible = qrIp != null;
+            CenterQr();
+            oldQr?.Dispose();
             pickBtn.Visible = false;
             authFlow.Visible = false;
         });
@@ -670,8 +846,11 @@ sealed class MainForm : Form
         discovery = null;
         Ui(() =>
         {
+            sessionCard.Visible = false;
             codeLabel.Visible = false;
             addrLabel.Visible = false;
+            qrBox.Visible = false;
+            qrRow.Visible = false;
             authFlow.Visible = false;
             pickBtn.Visible = true;
             statusLabel.Text = "وصل شد به " + peer + ". حالا هر دو طرف می‌توانند فایل بفرستند.";
@@ -701,12 +880,15 @@ sealed class MainForm : Form
         Disconnect("ارتباط قطع شد. برای اتصال دوباره یکی از دکمه‌ها را بزن.");
     }
 
+    static string ReceivedDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Pul");
+
     async Task<bool> ReceiveFileAsync(NetworkStream s, string name, long size)
     {
         SetStatus("در حال دریافت " + name + "…");
+        var sw = Stopwatch.StartNew();
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Pul");
+            var dir = ReceivedDir;
             Directory.CreateDirectory(dir);
             var path = UniquePath(dir, SafeName(name));
             using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufSize, useAsync: true);
@@ -723,12 +905,13 @@ sealed class MainForm : Form
                 if (done - last >= 4 * 1024 * 1024)
                 {
                     last = done;
-                    SetStatus("دریافت " + name + ": " + Percent(done, size));
+                    SetStatus("دریافت " + name + ": " + Percent(done, size) + Speed(done, sw.Elapsed));
                 }
             }
             await fs.FlushAsync();
-            Log("ذخیره شد: " + path);
-            SetStatus("دریافت شد: " + name);
+            Log("ذخیره شد: " + path + Speed(size, sw.Elapsed));
+            SetStatus("دریافت شد: " + name + Speed(size, sw.Elapsed));
+            RefreshFiles();
             return true;
         }
         catch (Exception)
@@ -775,6 +958,7 @@ sealed class MainForm : Form
         catch (Exception) { Log("فایل خوانده نشد: " + name); return; }
         try
         {
+            var sw = Stopwatch.StartNew();
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufSize, useAsync: true);
             await writeLock.WaitAsync();
             try
@@ -792,7 +976,7 @@ sealed class MainForm : Form
                     if (sent - last >= 4 * 1024 * 1024 || sent == size)
                     {
                         last = sent;
-                        SetStatus("ارسال " + name + ": " + Percent(sent, size));
+                        SetStatus("ارسال " + name + ": " + Percent(sent, size) + Speed(sent, sw.Elapsed));
                     }
                 }
                 await s.FlushAsync();
@@ -801,14 +985,204 @@ sealed class MainForm : Form
             {
                 writeLock.Release();
             }
-            Log("ارسال شد: " + name);
-            SetStatus("ارسال شد: " + name);
+            Log("ارسال شد: " + name + Speed(size, sw.Elapsed));
+            SetStatus("ارسال شد: " + name + Speed(size, sw.Elapsed));
         }
         catch (Exception)
         {
             Log("ارسال ناموفق: " + name);
             Disconnect("ارتباط قطع شد.");
         }
+    }
+
+    /* ---------------------------------------------------------- File manager */
+
+    static string Speed(long bytes, TimeSpan elapsed)
+    {
+        if (elapsed.TotalSeconds < 0.25) return "";
+        return " (" + Fa((bytes / 1048576.0 / elapsed.TotalSeconds).ToString("0.0")) + " مگابایت/ثانیه)";
+    }
+
+    static string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return Fa(bytes.ToString()) + " بایت";
+        if (bytes < 1024 * 1024) return Fa((bytes / 1024.0).ToString("0.#")) + " کیلوبایت";
+        if (bytes < 1024L * 1024 * 1024) return Fa((bytes / 1048576.0).ToString("0.#")) + " مگابایت";
+        return Fa((bytes / 1073741824.0).ToString("0.##")) + " گیگابایت";
+    }
+
+    static readonly string[] ImageExt = { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".ico", ".tif", ".tiff" };
+    static readonly string[] TextExt = { ".txt", ".md", ".csv", ".log", ".json", ".xml", ".html", ".htm", ".css", ".js", ".ini", ".yml", ".yaml", ".cs", ".java", ".py", ".bat", ".cmd", ".conf", ".srt", ".vtt" };
+
+    void RefreshFiles()
+    {
+        var list = new List<PulFile>();
+        try
+        {
+            var dir = new DirectoryInfo(ReceivedDir);
+            if (dir.Exists)
+                foreach (var f in dir.GetFiles())
+                    list.Add(new PulFile { Path = f.FullName, Name = f.Name, Size = f.Length, Modified = f.LastWriteTime });
+        }
+        catch { }
+        list.Sort((a, b) => b.Modified.CompareTo(a.Modified));
+
+        Ui(() =>
+        {
+            string selected = null;
+            if (filesView.SelectedItems.Count > 0) selected = ((PulFile)filesView.SelectedItems[0].Tag).Path;
+            suppressPreview = true;
+            filesView.BeginUpdate();
+            filesView.Items.Clear();
+            foreach (var f in list)
+            {
+                var item = new ListViewItem(new[] { f.Name, FormatSize(f.Size), Fa(f.Modified.ToString("yyyy/MM/dd HH:mm")) });
+                item.Tag = f;
+                filesView.Items.Add(item);
+            }
+            filesView.EndUpdate();
+            if (selected != null)
+            {
+                foreach (ListViewItem it in filesView.Items)
+                {
+                    if (((PulFile)it.Tag).Path == selected) { it.Selected = true; break; }
+                }
+            }
+            suppressPreview = false;
+            filesTitle.Text = list.Count > 0
+                ? "فایل‌های پوشهٔ دریافت (" + Fa(list.Count.ToString()) + ") — برای ارسال، فایل را روی پنجره بکش"
+                : "هنوز فایلی دریافت نشده است؛ فایل را روی پنجره بکش تا ارسال شود";
+            PreviewSelected();
+        });
+    }
+
+    void PreviewSelected()
+    {
+        previewBox.Visible = false;
+        previewText.Visible = false;
+        if (filesView.SelectedItems.Count == 0) return;
+        var f = (PulFile)filesView.SelectedItems[0].Tag;
+        string ext = Path.GetExtension(f.Name).ToLowerInvariant();
+        if (Array.IndexOf(ImageExt, ext) >= 0 && f.Size < 40L * 1024 * 1024)
+        {
+            try
+            {
+                Bitmap img;
+                using (var fs = new FileStream(f.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var raw = Image.FromStream(fs))
+                    img = new Bitmap(raw);
+                previewBox.Image?.Dispose();
+                previewBox.Image = img;
+                previewBox.Visible = true;
+                return;
+            }
+            catch { }
+        }
+        if (Array.IndexOf(TextExt, ext) >= 0 && f.Size <= 200 * 1024)
+        {
+            try
+            {
+                previewText.Text = File.ReadAllText(f.Path);
+                previewText.Visible = true;
+                return;
+            }
+            catch { }
+        }
+    }
+
+    List<PulFile> SelectedFiles()
+    {
+        var list = new List<PulFile>();
+        foreach (ListViewItem it in filesView.SelectedItems) list.Add((PulFile)it.Tag);
+        return list;
+    }
+
+    void OpenSelected()
+    {
+        var files = SelectedFiles();
+        if (files.Count == 0) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(files[0].Path) { UseShellExecute = true });
+        }
+        catch
+        {
+            SetStatus("برنامه‌ای برای باز کردن این فایل پیدا نشد.");
+        }
+    }
+
+    void OpenFolder()
+    {
+        try
+        {
+            if (!Directory.Exists(ReceivedDir))
+            {
+                SetStatus("پوشهٔ دریافت هنوز ساخته نشده است.");
+                return;
+            }
+            var files = SelectedFiles();
+            string args = files.Count > 0 ? "/select,\"" + files[0].Path + "\"" : "\"" + ReceivedDir + "\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+        }
+        catch
+        {
+            SetStatus("پوشه باز نشد.");
+        }
+    }
+
+    void ResendSelected()
+    {
+        var files = SelectedFiles();
+        if (files.Count == 0) return;
+        if (!connected)
+        {
+            SetStatus("برای ارسال دوباره، اول با دستگاه مقابل وصل شو.");
+            return;
+        }
+        var paths = files.ConvertAll(f => f.Path);
+        _ = Task.Run(async () =>
+        {
+            foreach (var p in paths) await SendOneAsync(p);
+        });
+    }
+
+    void DeleteSelected()
+    {
+        var files = SelectedFiles();
+        if (files.Count == 0) return;
+        var answer = MessageBox.Show(this,
+            files.Count == 1 ? "فایل «" + files[0].Name + "» حذف شود؟" : Fa(files.Count.ToString()) + " فایل انتخاب‌شده حذف شوند؟",
+            "حذف فایل", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) return;
+        foreach (var f in files)
+        {
+            try { File.Delete(f.Path); }
+            catch { Log("حذف نشد: " + f.Name + " (شاید در برنامهٔ دیگری باز است)"); }
+        }
+        RefreshFiles();
+    }
+
+    void EnableDrop(Control c)
+    {
+        c.AllowDrop = true;
+        c.DragEnter += (s, e) =>
+        {
+            e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        };
+        c.DragDrop += async (s, e) =>
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+            var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+            if (paths == null || paths.Length == 0) return;
+            if (!connected)
+            {
+                SetStatus("برای ارسال، اول با دستگاه مقابل وصل شو؛ بعد فایل را روی پنجره بکش.");
+                return;
+            }
+            foreach (var p in paths)
+                if (File.Exists(p)) await SendOneAsync(p);
+        };
+        foreach (Control child in c.Controls) EnableDrop(child);
     }
 
     /* --------------------------------------------------------------- Common */
@@ -834,8 +1208,11 @@ sealed class MainForm : Form
         stream = null;
         Ui(() =>
         {
+            sessionCard.Visible = false;
             codeLabel.Visible = false;
             addrLabel.Visible = false;
+            qrBox.Visible = false;
+            qrRow.Visible = false;
             authFlow.Visible = false;
             pickBtn.Visible = false;
         });
