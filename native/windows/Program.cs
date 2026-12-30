@@ -41,7 +41,8 @@ sealed class MainForm : Form
     const int UdpPort = 47821;
     const string Discover = "PUL1?";
     const string Reply = "PUL1!";
-    const int BufSize = 128 * 1024;
+    // 512 KB per read/write keeps the TCP pipe full while the other side is busy with storage.
+    const int BufSize = 512 * 1024;
 
     readonly Label statusLabel = new();
     readonly Label codeLabel = new();
@@ -123,16 +124,16 @@ sealed class MainForm : Form
     {
         b.Text = text;
         b.Width = width;
-        b.Height = 50;
+        b.Height = 48;
         b.BackColor = Color.White;
         b.Fill = fill;
         b.FillHover = hover;
         b.FillDown = down;
         b.ForeColor = fore;
         b.Edge = edge;
-        b.Font = new Font("Segoe UI", 11.5f, FontStyle.Bold);
-        b.Radius = 16;
-        b.Margin = new Padding(0, 0, 0, 10);
+        b.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        b.Radius = 12;
+        b.Margin = new Padding(0, 0, 0, 8);
     }
 
     static void StyleSmall(RoundButton b, int width, int height, string text, Color fill, Color hover, Color down, Color fore, Color edge = default)
@@ -146,8 +147,8 @@ sealed class MainForm : Form
         b.FillDown = down;
         b.ForeColor = fore;
         b.Edge = edge;
-        b.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
-        b.Radius = 12;
+        b.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        b.Radius = 10;
         b.Margin = new Padding(0);
     }
 
@@ -172,45 +173,38 @@ sealed class MainForm : Form
         const int cardW = 620;
         const int innerW = 588;
 
-        root.Controls.Add(new HeroPanel
+        root.Controls.Add(new HeaderPanel
         {
             Width = cardW,
-            Height = 156,
+            Height = 92,
             Title = "پل",
             Tagline = "انتقال مستقیم فایل روی وای‌فای یا هات‌اسپات، بدون اینترنت. هر دو دستگاه روی یک شبکه باشند و روی گوشی هم برنامهٔ پل باز باشد.",
-            Margin = new Padding(0, 0, 0, 12),
+            Margin = new Padding(0, 0, 0, 6),
         });
 
-        /* ---------- status card: the live status line ---------- */
-        var statusCard = new CardPanel
-        {
-            Width = cardW,
-            Padding = new Padding(18, 12, 18, 12),
-            Margin = new Padding(0, 0, 0, 12),
-        };
+        /* ---------- live status line (plain text, no card) ---------- */
         statusLabel.Text = "آماده است.";
         statusLabel.AutoSize = false;
-        statusLabel.Width = innerW - 12;
-        statusLabel.Height = 48;
+        statusLabel.Width = cardW - 8;
+        statusLabel.Height = 52;
         statusLabel.TextAlign = ContentAlignment.MiddleRight;
         statusLabel.ForeColor = Ink;
-        statusLabel.BackColor = Color.White;
-        statusLabel.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
-        statusLabel.Margin = new Padding(6, 0, 0, 0);
-        statusCard.Controls.Add(statusLabel);
-        root.Controls.Add(statusCard);
+        statusLabel.BackColor = Paper;
+        statusLabel.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        statusLabel.Margin = new Padding(4, 0, 4, 10);
+        root.Controls.Add(statusLabel);
 
-        /* ---------- start card ---------- */
+        /* ---------- actions card ---------- */
         startCard.Width = cardW;
-        startCard.Padding = new Padding(16, 16, 16, 6);
-        startCard.Margin = new Padding(0, 0, 0, 12);
+        startCard.Padding = new Padding(16, 16, 16, 10);
+        startCard.Margin = new Padding(0, 0, 0, 10);
         root.Controls.Add(startCard);
 
         StyleBig(hostBtn, innerW, "دریافت فایل در این رایانه", Theme.Cobalt, Theme.CobaltHover, Theme.CobaltDown, Color.White);
         hostBtn.Click += async (s, e) => await StartHostingAsync();
         startCard.Controls.Add(hostBtn);
 
-        StyleBig(sendBtn, innerW, "ارسال فایل به دستگاه دیگر", Theme.Navy, Theme.NavyHover, Theme.NavyDown, Color.White);
+        StyleBig(sendBtn, innerW, "ارسال فایل به دستگاه دیگر", Theme.Chip, Theme.ChipHover, Theme.ChipDown, Ink, Theme.ChipEdge);
         sendBtn.Click += async (s, e) => await StartSendingAsync();
         startCard.Controls.Add(sendBtn);
 
@@ -262,23 +256,23 @@ sealed class MainForm : Form
         authFlow.Controls.Add(confirmBtn);
         startCard.Controls.Add(authFlow);
 
-        StyleBig(pickBtn, innerW, "انتخاب فایل برای ارسال", Theme.Lime, Theme.LimeHover, Theme.LimeDown, Ink);
+        StyleBig(pickBtn, innerW, "انتخاب فایل برای ارسال", Theme.Cobalt, Theme.CobaltHover, Theme.CobaltDown, Color.White);
         pickBtn.Visible = false;
         pickBtn.Click += (s, e) => PickFiles();
         startCard.Controls.Add(pickBtn);
 
         /* ---------- session card: 6-digit code + QR + own address ---------- */
         sessionCard.Width = cardW;
-        sessionCard.Padding = new Padding(16, 14, 16, 14);
+        sessionCard.Padding = new Padding(16, 16, 16, 12);
         sessionCard.Visible = false;
         root.Controls.Add(sessionCard);
 
         codeLabel.AutoSize = false;
         codeLabel.Width = innerW;
-        codeLabel.Height = 60;
+        codeLabel.Height = 54;
         codeLabel.TextAlign = ContentAlignment.MiddleCenter;
-        codeLabel.Font = new Font("Segoe UI", 26f, FontStyle.Bold);
-        codeLabel.ForeColor = Theme.Cobalt;
+        codeLabel.Font = new Font("Segoe UI", 21f, FontStyle.Bold);
+        codeLabel.ForeColor = Ink;
         codeLabel.BackColor = Color.White;
         codeLabel.Visible = false;
         codeLabel.Margin = new Padding(0, 0, 0, 6);
@@ -310,13 +304,13 @@ sealed class MainForm : Form
 
         /* ---------- received files card ---------- */
         filesCard.Width = cardW;
-        filesCard.Padding = new Padding(16, 14, 16, 16);
+        filesCard.Padding = new Padding(16, 14, 16, 12);
         root.Controls.Add(filesCard);
 
         filesTitle.AutoSize = false;
         filesTitle.Width = innerW;
-        filesTitle.Height = 28;
-        filesTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
+        filesTitle.Height = 26;
+        filesTitle.Font = new Font("Segoe UI", 11.5f, FontStyle.Bold);
         filesTitle.ForeColor = Ink;
         filesTitle.BackColor = Color.White;
         filesTitle.TextAlign = ContentAlignment.MiddleRight;
@@ -377,13 +371,13 @@ sealed class MainForm : Form
 
         /* ---------- log card ---------- */
         logCard.Width = cardW;
-        logCard.Padding = new Padding(16, 14, 16, 14);
+        logCard.Padding = new Padding(16, 12, 16, 12);
         root.Controls.Add(logCard);
 
         logTitle.AutoSize = false;
         logTitle.Width = innerW;
-        logTitle.Height = 22;
-        logTitle.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+        logTitle.Height = 20;
+        logTitle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
         logTitle.ForeColor = Muted;
         logTitle.BackColor = Color.White;
         logTitle.TextAlign = ContentAlignment.MiddleRight;
@@ -394,7 +388,7 @@ sealed class MainForm : Form
         logBox.Multiline = true;
         logBox.ReadOnly = true;
         logBox.Width = innerW;
-        logBox.Height = 124;
+        logBox.Height = 110;
         logBox.ScrollBars = ScrollBars.Vertical;
         logBox.BackColor = Theme.LogPaper;
         logBox.ForeColor = Ink;
@@ -597,11 +591,26 @@ sealed class MainForm : Form
         }
     }
 
-    async Task HandleIncomingAsync(TcpClient tcp)
+    // 1 MB socket buffers + no Nagle delay keep the pipe full on lossy Wi-Fi, even when
+    // Windows receive-window auto-tuning is off (some firewalls/VPN filters disable it).
+    const int SockBuf = 1024 * 1024;
+
+    static void TuneSocket(TcpClient tcp)
     {
         try
         {
             tcp.NoDelay = true;
+            tcp.SendBufferSize = SockBuf;
+            tcp.ReceiveBufferSize = SockBuf;
+        }
+        catch { }
+    }
+
+    async Task HandleIncomingAsync(TcpClient tcp)
+    {
+        try
+        {
+            TuneSocket(tcp);
             var s = tcp.GetStream();
             var hello = await ReadLineAsync(s);
             if (hello == null || !hello.StartsWith("HELLO ")) { tcp.Close(); return; }
@@ -760,7 +769,7 @@ sealed class MainForm : Form
             {
                 await tcp.ConnectAsync(target.Address, target.Port, cts.Token);
             }
-            tcp.NoDelay = true;
+            TuneSocket(tcp);
             var s = tcp.GetStream();
             await WriteLineAsync(s, "HELLO " + B64(deviceName));
             var code = await ReadLineAsync(s);
@@ -891,7 +900,8 @@ sealed class MainForm : Form
             var dir = ReceivedDir;
             Directory.CreateDirectory(dir);
             var path = UniquePath(dir, SafeName(name));
-            using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufSize, useAsync: true);
+            using var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
             var buf = new byte[BufSize];
             long left = size, done = 0, last = 0;
             while (left > 0)
@@ -959,7 +969,8 @@ sealed class MainForm : Form
         try
         {
             var sw = Stopwatch.StartNew();
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufSize, useAsync: true);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufSize,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
             await writeLock.WaitAsync();
             try
             {

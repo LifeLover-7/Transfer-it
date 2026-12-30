@@ -6,34 +6,28 @@ using System.Windows.Forms;
 namespace Pul;
 
 /// <summary>
-/// Shared palette and drawing helpers for the Windows UI.
-/// One visual identity for both apps: warm paper background, deep navy hero
-/// with a lime suspension-bridge mark, white rounded cards and pill buttons.
+/// Shared palette and drawing helpers for the Windows UI (mirrored by the C_* constants
+/// in MainActivity.java). A quiet, modern look: cool off-white page, flat white cards with
+/// a hairline edge, ink text, one accent colour (cobalt) and a small bridge brand mark.
 /// </summary>
 static class Theme
 {
-    public static readonly Color Paper = Color.FromArgb(246, 241, 231);
-    public static readonly Color Ink = Color.FromArgb(16, 30, 50);
-    public static readonly Color Muted = Color.FromArgb(98, 112, 132);
-    public static readonly Color Cobalt = Color.FromArgb(45, 104, 255);
-    public static readonly Color CobaltHover = Color.FromArgb(78, 130, 255);
-    public static readonly Color CobaltDown = Color.FromArgb(29, 76, 200);
-    public static readonly Color Navy = Color.FromArgb(15, 28, 48);
-    public static readonly Color NavyHover = Color.FromArgb(33, 54, 86);
-    public static readonly Color NavyDown = Color.FromArgb(8, 16, 30);
-    public static readonly Color Lime = Color.FromArgb(202, 242, 88);
-    public static readonly Color LimeHover = Color.FromArgb(217, 249, 130);
-    public static readonly Color LimeDown = Color.FromArgb(178, 222, 62);
-    public static readonly Color Chip = Color.FromArgb(238, 242, 250);
-    public static readonly Color ChipHover = Color.FromArgb(224, 232, 247);
-    public static readonly Color ChipDown = Color.FromArgb(206, 218, 242);
-    public static readonly Color ChipEdge = Color.FromArgb(214, 222, 236);
-    public static readonly Color Line = Color.FromArgb(233, 227, 214);
-    public static readonly Color Danger = Color.FromArgb(196, 48, 62);
-    public static readonly Color DangerSoft = Color.FromArgb(253, 235, 237);
-    public static readonly Color DangerHover = Color.FromArgb(252, 222, 225);
-    public static readonly Color DangerDown = Color.FromArgb(245, 205, 209);
-    public static readonly Color LogPaper = Color.FromArgb(250, 247, 240);
+    public static readonly Color Paper = Color.FromArgb(245, 246, 248);
+    public static readonly Color Ink = Color.FromArgb(17, 24, 39);
+    public static readonly Color Muted = Color.FromArgb(107, 114, 128);
+    public static readonly Color Cobalt = Color.FromArgb(37, 99, 235);
+    public static readonly Color CobaltHover = Color.FromArgb(59, 130, 246);
+    public static readonly Color CobaltDown = Color.FromArgb(29, 78, 216);
+    public static readonly Color Chip = Color.FromArgb(241, 243, 246);
+    public static readonly Color ChipHover = Color.FromArgb(231, 235, 240);
+    public static readonly Color ChipDown = Color.FromArgb(219, 224, 231);
+    public static readonly Color ChipEdge = Color.FromArgb(226, 230, 236);
+    public static readonly Color Line = Color.FromArgb(229, 231, 235);
+    public static readonly Color Danger = Color.FromArgb(220, 38, 38);
+    public static readonly Color DangerSoft = Color.FromArgb(254, 242, 242);
+    public static readonly Color DangerHover = Color.FromArgb(254, 226, 226);
+    public static readonly Color DangerDown = Color.FromArgb(252, 206, 206);
+    public static readonly Color LogPaper = Color.FromArgb(249, 250, 251);
 
     public static GraphicsPath RoundRect(RectangleF r, float radius)
     {
@@ -55,26 +49,24 @@ static class Theme
     /// <summary>The suspension-bridge mark (the app's logo) drawn inside <paramref name="a"/>.</summary>
     public static void DrawBridge(Graphics g, RectangleF a, Color color)
     {
-        float deck = a.Bottom - a.Height * 0.20f;
-        float top = a.Top + a.Height * 0.12f;
-        float low = deck - a.Height * 0.10f;
+        float deck = a.Bottom - a.Height * 0.04f;
+        float top = a.Top + a.Height * 0.10f;
+        float low = deck - a.Height * 0.20f;
         float t1 = a.Left + a.Width * 0.24f;
         float t2 = a.Left + a.Width * 0.76f;
 
-        using var pen = new Pen(color, Math.Max(2f, a.Width * 0.022f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var thick = new Pen(color, Math.Max(2.5f, a.Width * 0.032f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var pen = new Pen(color, Math.Max(1.6f, a.Width * 0.03f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        using var thick = new Pen(color, Math.Max(2f, a.Width * 0.042f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
-        // deck and towers
+        // deck, towers and outer cables
         g.DrawLine(pen, a.Left, deck, a.Right, deck);
         g.DrawLine(thick, t1, top, t1, deck);
         g.DrawLine(thick, t2, top, t2, deck);
-
-        // outer cables
         g.DrawLine(pen, a.Left, deck, t1, top);
         g.DrawLine(pen, t2, top, a.Right, deck);
 
         // main cable hanging between the towers
-        using (var cable = new Pen(color, Math.Max(1.8f, a.Width * 0.017f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        using (var cable = new Pen(color, Math.Max(1.4f, a.Width * 0.024f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
         using (var path = new GraphicsPath())
         {
             path.AddBezier(t1, top, t1 + (t2 - t1) * 0.22f, low, t2 - (t2 - t1) * 0.22f, low, t2, top);
@@ -82,28 +74,21 @@ static class Theme
         }
 
         // hangers between cable and deck
-        using (var thin = new Pen(Color.FromArgb(150, color), Math.Max(1f, a.Width * 0.01f)))
+        using var thin = new Pen(Color.FromArgb(130, color), Math.Max(1f, a.Width * 0.016f));
+        for (int i = 1; i <= 5; i++)
         {
-            for (int i = 1; i <= 5; i++)
-            {
-                float u = i / 6f;
-                float tx = t1 + (t2 - t1) * u;
-                float cy = top * ((1 - u) * (1 - u) * (1 - u) + u * u * u) + 3 * low * u * (1 - u);
-                g.DrawLine(thin, tx, cy, tx, deck);
-            }
+            float u = i / 6f;
+            float tx = t1 + (t2 - t1) * u;
+            float cy = top * ((1 - u) * (1 - u) * (1 - u) + u * u * u) + 3 * low * u * (1 - u);
+            g.DrawLine(thin, tx, cy, tx, deck);
         }
-
-        // reflection lines under the deck
-        using var faint = new Pen(Color.FromArgb(70, color), Math.Max(1.5f, a.Width * 0.014f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        g.DrawLine(faint, a.Left + a.Width * 0.16f, deck + a.Height * 0.09f, a.Right - a.Width * 0.16f, deck + a.Height * 0.09f);
-        g.DrawLine(faint, a.Left + a.Width * 0.32f, deck + a.Height * 0.16f, a.Right - a.Width * 0.32f, deck + a.Height * 0.16f);
     }
 }
 
-/// <summary>Flat pill button drawn by hand so corners are smooth and hover/press states feel alive.</summary>
+/// <summary>Flat rounded button drawn by hand so corners are smooth and hover/press states feel alive.</summary>
 sealed class RoundButton : Button
 {
-    public int Radius = 16;
+    public int Radius = 12;
     public Color Fill = Theme.Cobalt;
     public Color FillHover = Theme.CobaltHover;
     public Color FillDown = Theme.CobaltDown;
@@ -117,7 +102,7 @@ sealed class RoundButton : Button
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         BackColor = Theme.Paper; // surface behind the rounded corners (set to White inside cards)
-        Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+        Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         Cursor = Cursors.Hand;
         TabStop = true;
         UseVisualStyleBackColor = false;
@@ -138,16 +123,16 @@ sealed class RoundButton : Button
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(BackColor);
-        var r = new RectangleF(0.75f, 0.75f, Width - 1.5f, Height - 1.5f);
+        var r = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
         using var path = Theme.RoundRect(r, Radius);
-        Color fill = !Enabled ? Color.FromArgb(226, 229, 235) : down ? FillDown : hover ? FillHover : Fill;
+        Color fill = !Enabled ? Color.FromArgb(229, 231, 235) : down ? FillDown : hover ? FillHover : Fill;
         using (var b = new SolidBrush(fill)) g.FillPath(b, path);
         if (!Edge.IsEmpty)
         {
-            using var p = new Pen(Edge, 1.2f);
+            using var p = new Pen(Edge, 1f);
             g.DrawPath(p, path);
         }
-        Color fore = Enabled ? ForeColor : Color.FromArgb(142, 150, 162);
+        Color fore = Enabled ? ForeColor : Color.FromArgb(156, 163, 175);
         TextRenderer.DrawText(g, Text, Font, ClientRectangle, fore,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
         if (Focused && ShowFocusCues)
@@ -163,10 +148,10 @@ sealed class RoundButton : Button
     protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 }
 
-/// <summary>Rounded white card that flows its children top-to-bottom and grows to fit them.</summary>
+/// <summary>Flat white card that flows its children top-to-bottom and grows to fit them.</summary>
 class CardPanel : FlowLayoutPanel
 {
-    public int Radius = 22;
+    public int Radius = 16;
     public Color Surface = Color.White;
     public Color Edge = Theme.Line;
 
@@ -180,17 +165,17 @@ class CardPanel : FlowLayoutPanel
         AutoScroll = false;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Margin = new Padding(0, 0, 0, 12);
+        Margin = new Padding(0, 0, 0, 10);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new RectangleF(0.75f, 0.75f, Width - 1.5f, Height - 1.5f);
+        var rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
         using var path = Theme.RoundRect(rect, Radius);
         using (var b = new SolidBrush(Surface)) g.FillPath(b, path);
-        using (var p = new Pen(Edge, 1.2f)) g.DrawPath(p, path);
+        using (var p = new Pen(Edge, 1f)) g.DrawPath(p, path);
     }
 }
 
@@ -206,11 +191,11 @@ sealed class FieldBox : Panel
         DoubleBuffered = true;
         ResizeRedraw = true;
         BackColor = Color.White;
-        Padding = new Padding(14, 7, 14, 7);
+        Padding = new Padding(12, 6, 12, 6);
         Input.BorderStyle = BorderStyle.None;
         Input.BackColor = Color.White;
         Input.ForeColor = Theme.Ink;
-        Input.Font = new Font("Segoe UI", 13f);
+        Input.Font = new Font("Segoe UI", 11.5f);
         Input.Dock = DockStyle.Fill;
         Input.Enter += (s, e) => { focused = true; Invalidate(); };
         Input.Leave += (s, e) => { focused = false; Invalidate(); };
@@ -221,69 +206,45 @@ sealed class FieldBox : Panel
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new RectangleF(0.75f, 0.75f, Width - 1.5f, Height - 1.5f);
-        using var path = Theme.RoundRect(rect, 12);
+        var rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
+        using var path = Theme.RoundRect(rect, 10);
         using (var b = new SolidBrush(Color.White)) g.FillPath(b, path);
-        using (var p = new Pen(focused ? Theme.Cobalt : Theme.Line, focused ? 1.8f : 1.2f)) g.DrawPath(p, path);
+        using (var p = new Pen(focused ? Theme.Cobalt : Theme.Line, focused ? 1.6f : 1f)) g.DrawPath(p, path);
     }
 }
 
-/// <summary>Navy hero banner: brand mark on the left, title and tagline on the right (RTL).</summary>
-sealed class HeroPanel : Panel
+/// <summary>Flat header: small bridge mark on the left, title and one-line tagline on the right (RTL).</summary>
+sealed class HeaderPanel : Panel
 {
     public string Title = "پل";
     public string Tagline = "";
-    public string Note = "";
-    public int Radius = 26;
 
-    public HeroPanel()
+    public HeaderPanel()
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
         BackColor = Theme.Paper;
-        Height = 156;
+        Height = 92;
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new RectangleF(0.75f, 0.75f, Width - 1.5f, Height - 1.5f);
-        using var path = Theme.RoundRect(rect, Radius);
-        using (var b = new LinearGradientBrush(new RectangleF(0, 0, Width, Height), Color.FromArgb(11, 22, 40), Color.FromArgb(27, 60, 110), 20f))
-            g.FillPath(b, path);
+        g.Clear(BackColor);
 
-        var state = g.Save();
-        g.SetClip(path);
-        // soft glow behind the mark
-        using (var glow = new GraphicsPath())
-        {
-            glow.AddEllipse(-50, Height - 120, 240, 240);
-            using var gb = new SolidBrush(Color.FromArgb(26, Theme.Lime));
-            g.FillPath(gb, glow);
-        }
-        Theme.DrawBridge(g, new RectangleF(34, 34, 150, 88), Theme.Lime);
-        g.Restore(state);
+        Theme.DrawBridge(g, new RectangleF(8, Height - 48, 66, 38), Theme.Cobalt);
 
-        // text (right-aligned, RTL)
-        int textRight = Width - 30;
-        int textLeft = 220;
-        int textWidth = Math.Max(60, textRight - textLeft);
-        using (var titleFont = new Font("Segoe UI", 27f, FontStyle.Bold))
+        int right = Width - 4;
+        using (var titleFont = new Font("Segoe UI", 21f, FontStyle.Bold))
         {
-            TextRenderer.DrawText(g, Title, titleFont, new Rectangle(textLeft, 26, textWidth, 52), Color.White,
+            TextRenderer.DrawText(g, Title, titleFont, new Rectangle(right - 320, 6, 320, 38), Theme.Ink,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
         }
-        using (var tagFont = new Font("Segoe UI", 10.5f))
+        using (var tagFont = new Font("Segoe UI", 9.5f))
         {
-            TextRenderer.DrawText(g, Tagline, tagFont, new Rectangle(textLeft, 82, textWidth, 44), Color.FromArgb(214, 224, 240),
+            TextRenderer.DrawText(g, Tagline, tagFont, new Rectangle(right - 620, 44, 620, 44), Theme.Muted,
                 TextFormatFlags.Right | TextFormatFlags.WordBreak | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
-        }
-        if (!string.IsNullOrEmpty(Note))
-        {
-            using var noteFont = new Font("Segoe UI", 9f, FontStyle.Bold);
-            TextRenderer.DrawText(g, Note, noteFont, new Rectangle(textLeft, Height - 30, textWidth, 20), Theme.Lime,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
         }
     }
 }

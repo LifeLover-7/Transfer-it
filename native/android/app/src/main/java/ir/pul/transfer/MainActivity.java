@@ -20,9 +20,11 @@ import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.text.InputType;
@@ -30,6 +32,7 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.MimeTypeMap;
 import android.widget.Button;
 import android.widget.EditText;
@@ -99,6 +102,8 @@ public class MainActivity extends Activity {
     private volatile Socket socket;
     private volatile InputStream in;
     private volatile OutputStream out;
+    private WifiManager.WifiLock wifiLock;
+    private PowerManager.WakeLock cpuLock;
     private volatile ServerSocket server;
     private volatile DatagramSocket discovery;
     private String localName = "گوشی";
@@ -117,21 +122,30 @@ public class MainActivity extends Activity {
     private LinearLayout filesBox;
     private TextView filesTitle;
 
-    // Shared palette (same as the Windows app's Theme.cs)
-    private static final int C_PAPER = Color.rgb(246, 241, 231);
-    private static final int C_INK = Color.rgb(16, 30, 50);
-    private static final int C_MUTED = Color.rgb(98, 112, 132);
-    private static final int C_COBALT = Color.rgb(45, 104, 255);
-    private static final int C_NAVY = Color.rgb(15, 28, 48);
-    private static final int C_LIME = Color.rgb(202, 242, 88);
-    private static final int C_CHIP = Color.rgb(238, 242, 250);
-    private static final int C_CHIP_EDGE = Color.rgb(214, 222, 236);
-    private static final int C_LINE = Color.rgb(233, 227, 214);
-    private static final int C_HINT = Color.rgb(150, 160, 175);
+    // Shared palette (same as the Windows app's Theme.cs): quiet off-white page,
+    // flat white cards with a hairline edge, ink text and one accent colour (cobalt).
+    private static final int C_PAPER = Color.rgb(245, 246, 248);
+    private static final int C_INK = Color.rgb(17, 24, 39);
+    private static final int C_MUTED = Color.rgb(107, 114, 128);
+    private static final int C_COBALT = Color.rgb(37, 99, 235);
+    private static final int C_CHIP = Color.rgb(241, 243, 246);
+    private static final int C_CHIP_EDGE = Color.rgb(226, 230, 236);
+    private static final int C_LINE = Color.rgb(229, 231, 235);
+    private static final int C_HINT = Color.rgb(156, 163, 175);
+    private static final int C_DANGER = Color.rgb(220, 38, 38);
+    private static final int C_DANGER_SOFT = Color.rgb(254, 242, 242);
+
+    // Transfer tuning: 512 KB per read/write keeps the TCP pipe full while the other
+    // side is busy with storage, and 1 MB socket buffers keep throughput stable on
+    // lossy Wi-Fi. The wire protocol is unchanged.
+    private static final int BUF = 512 * 1024;
+    private static final int SOCK_BUF = 1024 * 1024;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Keep the screen on while the app is open so the phone stays at full Wi-Fi power during transfers.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.MODEL != null && Build.MODEL.length() > 0) localName = Build.MODEL;
         buildUi();
         bindWifi(true);
@@ -161,43 +175,44 @@ public class MainActivity extends Activity {
     private Button button(String label, int bg, int fg) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(16);
+        b.setTextSize(15.5f);
         b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(fg);
-        b.setBackground(roundBg(bg, 16));
+        b.setBackground(roundBg(bg, 12));
         b.setMinHeight(0);
         b.setMinimumHeight(0);
-        b.setElevation(dp(1));
+        b.setStateListAnimator(null);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        lp.topMargin = dp(10);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        lp.topMargin = dp(8);
         b.setLayoutParams(lp);
         return b;
     }
 
-    /** White rounded chip button (soft grey-blue with a hairline edge). */
+    /** Quiet tonal button (soft grey with a hairline edge) for secondary actions. */
     private Button chipButton(String label, int fg) {
         Button b = button(label, C_CHIP, fg);
-        GradientDrawable bg = roundBg(C_CHIP, 16);
+        GradientDrawable bg = roundBg(C_CHIP, 12);
         bg.setStroke(Math.max(1, dp(1)), C_CHIP_EDGE);
         b.setBackground(bg);
         return b;
     }
 
-    /** Rounded white card that stacks its children vertically. */
+    /** Flat white card with a hairline edge that stacks its children vertically. */
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(roundBg(Color.WHITE, 22));
-        c.setPadding(dp(14), dp(14), dp(14), dp(14));
-        c.setElevation(dp(1));
+        GradientDrawable bg = roundBg(Color.WHITE, 16);
+        bg.setStroke(Math.max(1, dp(1)), C_LINE);
+        c.setBackground(bg);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
         return c;
     }
 
     /** Rounded input field background with a hairline border. */
     private GradientDrawable fieldBg() {
-        GradientDrawable d = roundBg(Color.WHITE, 14);
+        GradientDrawable d = roundBg(Color.WHITE, 10);
         d.setStroke(Math.max(1, dp(1)), C_LINE);
         return d;
     }
@@ -215,54 +230,48 @@ public class MainActivity extends Activity {
         root.setPadding(dp(16), dp(18), dp(16), dp(28));
         root.setBackgroundColor(C_PAPER);
 
-        /* ---- hero banner: navy panel, bridge mark on the left, title on the right ---- */
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.HORIZONTAL);
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] { Color.rgb(11, 22, 40), Color.rgb(27, 60, 110) });
-        heroBg.setCornerRadius(dp(24));
-        hero.setBackground(heroBg);
-        hero.setPadding(dp(16), dp(16), dp(16), dp(16));
-        hero.setElevation(dp(2));
+        /* ---- header: flat, small bridge mark on the left, title and tagline on the right ---- */
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(2), 0, dp(2), 0);
 
-        LinearLayout heroText = new LinearLayout(this);
-        heroText.setOrientation(LinearLayout.VERTICAL);
-        heroText.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout headerText = new LinearLayout(this);
+        headerText.setOrientation(LinearLayout.VERTICAL);
+        headerText.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView title = new TextView(this);
         title.setText("پل");
-        title.setTextSize(28);
+        title.setTextSize(24);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.WHITE);
-        heroText.addView(title);
+        title.setTextColor(C_INK);
+        headerText.addView(title);
 
         TextView sub = new TextView(this);
         sub.setText("انتقال مستقیم فایل روی وای‌فای یا هات‌اسپات، بدون اینترنت. هر دو دستگاه روی یک شبکه باشند و روی هر دو این برنامه باز باشد.");
         sub.setTextSize(12.5f);
-        sub.setTextColor(Color.rgb(214, 224, 240));
-        sub.setLineSpacing(dp(1), 1.1f);
-        sub.setPadding(0, dp(4), 0, 0);
-        heroText.addView(sub);
-        hero.addView(heroText);
+        sub.setTextColor(C_MUTED);
+        sub.setLineSpacing(dp(1), 1.12f);
+        sub.setPadding(0, dp(2), 0, 0);
+        headerText.addView(sub);
+        header.addView(headerText);
 
         BridgeView bridge = new BridgeView(this);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(102), dp(72));
-        blp.setMarginStart(dp(10));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(62), dp(42));
+        blp.setMarginStart(dp(12));
         bridge.setLayoutParams(blp);
-        hero.addView(bridge);
-        root.addView(hero, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+        header.addView(bridge);
+        root.addView(header, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0));
 
-        /* ---- live status ---- */
-        LinearLayout statusCard = card();
+        /* ---- live status line (plain text, no card) ---- */
         statusText = new TextView(this);
         statusText.setText("در حال آماده‌سازی…");
         statusText.setTextSize(15);
         statusText.setTypeface(Typeface.DEFAULT_BOLD);
         statusText.setTextColor(C_INK);
-        statusText.setLineSpacing(dp(1), 1.12f);
-        statusCard.addView(statusText);
-        root.addView(statusCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+        statusText.setLineSpacing(dp(1), 1.14f);
+        statusText.setPadding(dp(4), dp(14), dp(4), dp(4));
+        root.addView(statusText);
 
         /* ---- actions card ---- */
         LinearLayout startCard = card();
@@ -271,7 +280,7 @@ public class MainActivity extends Activity {
         hostBtn.setOnClickListener(v -> startHosting());
         startCard.addView(hostBtn);
 
-        Button sendBtn = button("ارسال فایل به دستگاه دیگر", C_NAVY, Color.WHITE);
+        Button sendBtn = chipButton("ارسال فایل به دستگاه دیگر", C_INK);
         sendBtn.setOnClickListener(v -> startSending());
         startCard.addView(sendBtn);
 
@@ -338,21 +347,21 @@ public class MainActivity extends Activity {
         pickRow = new LinearLayout(this);
         pickRow.setOrientation(LinearLayout.VERTICAL);
         pickRow.setVisibility(View.GONE);
-        Button pickBtn = button("انتخاب فایل برای ارسال", C_LIME, C_INK);
+        Button pickBtn = button("انتخاب فایل برای ارسال", C_COBALT, Color.WHITE);
         pickBtn.setOnClickListener(v -> pickFiles());
         pickRow.addView(pickBtn);
         startCard.addView(pickRow);
 
-        root.addView(startCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+        root.addView(startCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
 
         /* ---- session card: 6-digit code + own address while hosting ---- */
         sessionCard = card();
         sessionCard.setVisibility(View.GONE);
 
         codeText = new TextView(this);
-        codeText.setTextSize(30);
+        codeText.setTextSize(26);
         codeText.setTypeface(Typeface.DEFAULT_BOLD);
-        codeText.setTextColor(C_COBALT);
+        codeText.setTextColor(C_INK);
         codeText.setGravity(Gravity.CENTER);
         codeText.setPadding(0, dp(6), 0, dp(6));
         codeText.setVisibility(View.GONE);
@@ -365,36 +374,37 @@ public class MainActivity extends Activity {
         addrText.setPadding(0, 0, 0, dp(4));
         addrText.setVisibility(View.GONE);
         sessionCard.addView(addrText);
-        root.addView(sessionCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+        root.addView(sessionCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 10));
 
         /* ---- received files ---- */
         filesTitle = new TextView(this);
         filesTitle.setText("فایل‌های دریافتی");
-        filesTitle.setTextSize(17);
+        filesTitle.setTextSize(15);
         filesTitle.setTypeface(Typeface.DEFAULT_BOLD);
         filesTitle.setTextColor(C_INK);
-        filesTitle.setPadding(dp(4), dp(20), dp(4), dp(8));
+        filesTitle.setPadding(dp(4), dp(22), dp(4), dp(8));
         root.addView(filesTitle);
 
         filesBox = new LinearLayout(this);
         filesBox.setOrientation(LinearLayout.VERTICAL);
-        filesBox.setBackground(roundBg(Color.WHITE, 22));
+        GradientDrawable filesBg = roundBg(Color.WHITE, 16);
+        filesBg.setStroke(Math.max(1, dp(1)), C_LINE);
+        filesBox.setBackground(filesBg);
         int fp = dp(12);
-        filesBox.setPadding(fp, dp(6), fp, dp(6));
-        filesBox.setElevation(dp(1));
+        filesBox.setPadding(fp, dp(4), fp, dp(4));
         root.addView(filesBox);
 
         /* ---- event log ---- */
         logText = new TextView(this);
-        logText.setTextSize(13);
-        logText.setTextColor(Color.rgb(60, 72, 90));
-        GradientDrawable logBg = roundBg(Color.WHITE, 18);
+        logText.setTextSize(12.5f);
+        logText.setTextColor(C_MUTED);
+        GradientDrawable logBg = roundBg(Color.WHITE, 16);
         logBg.setStroke(Math.max(1, dp(1)), C_LINE);
         logText.setBackground(logBg);
         logText.setPadding(dp(12), dp(10), dp(12), dp(10));
-        logText.setLineSpacing(dp(1), 1.15f);
+        logText.setLineSpacing(dp(1), 1.18f);
         logText.setVisibility(View.GONE);
-        root.addView(logText, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 12));
+        root.addView(logText, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 10));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(C_PAPER);
@@ -402,65 +412,59 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
-    /** The suspension-bridge mark drawn in lime on the navy hero banner. */
+    /** The small suspension-bridge brand mark, drawn in the accent colour in the header. */
     private static final class BridgeView extends android.view.View {
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint faint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint refl = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thin = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path cable = new Path();
 
         BridgeView(Context c) {
             super(c);
             stroke.setStyle(Paint.Style.STROKE);
-            stroke.setColor(C_LIME);
+            stroke.setColor(C_COBALT);
             stroke.setStrokeCap(Paint.Cap.ROUND);
             stroke.setStrokeJoin(Paint.Join.ROUND);
-            faint.setStyle(Paint.Style.STROKE);
-            faint.setColor(Color.argb(150, 202, 242, 88));
-            faint.setStrokeCap(Paint.Cap.ROUND);
-            refl.setStyle(Paint.Style.STROKE);
-            refl.setColor(Color.argb(80, 202, 242, 88));
-            refl.setStrokeCap(Paint.Cap.ROUND);
+            thin.setStyle(Paint.Style.STROKE);
+            thin.setColor(Color.argb(130, 37, 99, 235));
+            thin.setStrokeCap(Paint.Cap.ROUND);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            // Geometry is designed in a 150 x 88 box and scaled to the view.
-            float sx = w / 150f, sy = h / 88f;
-            float deck = 74f * sy;
-            float top = 12f * sy;
-            float low = deck - 10f * sy;
-            float t1 = 32f * sx;
-            float t2 = 118f * sx;
+            float deck = h * 0.96f;
+            float top = h * 0.10f;
+            float low = deck - h * 0.20f;
+            float t1 = w * 0.24f;
+            float t2 = w * 0.76f;
 
-            stroke.setStrokeWidth(Math.max(1.6f, 2.2f * sx));
+            // deck and outer cables
+            stroke.setStrokeWidth(Math.max(1.4f, w * 0.03f));
             canvas.drawLine(0, deck, w, deck, stroke);
             canvas.drawLine(0, deck, t1, top, stroke);
             canvas.drawLine(t2, top, w, deck, stroke);
 
-            stroke.setStrokeWidth(Math.max(3f, 4.5f * sx));
+            // towers
+            stroke.setStrokeWidth(Math.max(2f, w * 0.042f));
             canvas.drawLine(t1, top, t1, deck, stroke);
             canvas.drawLine(t2, top, t2, deck, stroke);
 
-            stroke.setStrokeWidth(Math.max(2f, 2.6f * sx));
+            // main cable hanging between the towers
+            stroke.setStrokeWidth(Math.max(1.4f, w * 0.024f));
             cable.reset();
             cable.moveTo(t1, top);
             cable.cubicTo(t1 + (t2 - t1) * 0.22f, low, t2 - (t2 - t1) * 0.22f, low, t2, top);
             canvas.drawPath(cable, stroke);
 
-            faint.setStrokeWidth(Math.max(1f, 1.6f * sx));
+            // hangers
+            thin.setStrokeWidth(Math.max(1f, w * 0.016f));
             for (int i = 1; i <= 5; i++) {
                 float u = i / 6f;
                 float tx = t1 + (t2 - t1) * u;
                 float cy = top * ((1 - u) * (1 - u) * (1 - u) + u * u * u) + 3f * low * u * (1f - u);
-                canvas.drawLine(tx, cy, tx, deck, faint);
+                canvas.drawLine(tx, cy, tx, deck, thin);
             }
-
-            refl.setStrokeWidth(Math.max(1.5f, 2.2f * sx));
-            canvas.drawLine(w * 0.16f, deck + 7f * sy, w * 0.84f, deck + 7f * sy, refl);
-            canvas.drawLine(w * 0.32f, deck + 12f * sy, w * 0.68f, deck + 12f * sy, refl);
         }
     }
 
@@ -472,6 +476,44 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             logText.setVisibility(View.VISIBLE);
             logText.append(s + "\n");
+        });
+    }
+
+    /**
+     * Keeps Wi-Fi at full power (no power-save throttling) and the CPU awake while a
+     * session is open, so throughput does not drop when the screen dims or the user
+     * switches away mid-transfer. Both locks are released in stopAll().
+     */
+    private void acquireTransferLocks() {
+        runOnUiThread(() -> {
+            try {
+                if (wifiLock == null) {
+                    WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                    if (wm != null) {
+                        int mode = Build.VERSION.SDK_INT >= 29
+                                ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                                : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                        wifiLock = wm.createWifiLock(mode, "pul:transfer");
+                        wifiLock.setReferenceCounted(false);
+                    }
+                }
+                if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
+                if (cpuLock == null) {
+                    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                    if (pm != null) {
+                        cpuLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pul:transfer");
+                        cpuLock.setReferenceCounted(false);
+                    }
+                }
+                if (cpuLock != null && !cpuLock.isHeld()) cpuLock.acquire();
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    private void releaseTransferLocks() {
+        runOnUiThread(() -> {
+            try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); } catch (Throwable ignored) { }
+            try { if (cpuLock != null && cpuLock.isHeld()) cpuLock.release(); } catch (Throwable ignored) { }
         });
     }
 
@@ -600,6 +642,7 @@ public class MainActivity extends Activity {
     private void startHosting() {
         stopAll();
         hosting = true;
+        acquireTransferLocks();
         // Re-bind on every attempt: the Wi-Fi network may have changed since the app opened.
         boolean wifi = bindWifi(false);
         boolean vpn = vpnActive();
@@ -669,6 +712,9 @@ public class MainActivity extends Activity {
         try {
             ss = new ServerSocket();
             ss.setReuseAddress(true);
+            // Accepted sockets inherit this receive buffer, giving the incoming file more
+            // in-flight data on high-latency / lossy Wi-Fi links.
+            try { ss.setReceiveBufferSize(SOCK_BUF); } catch (IOException ignored) { }
             ss.bind(new InetSocketAddress(TCP_PORT));
             server = ss;
             while (hosting && server == ss) {
@@ -688,6 +734,7 @@ public class MainActivity extends Activity {
     private void handleIncoming(Socket s) {
         try {
             s.setTcpNoDelay(true);
+            try { s.setSendBufferSize(SOCK_BUF); } catch (IOException ignored) { }
             InputStream sin = s.getInputStream();
             OutputStream sout = s.getOutputStream();
             String hello = readLine(sin);
@@ -801,6 +848,8 @@ public class MainActivity extends Activity {
     private void connectTo(InetSocketAddress target) {
         try {
             Socket s = new Socket();
+            // Set buffers before connecting so the larger TCP window is negotiated from the first packet.
+            try { s.setSendBufferSize(SOCK_BUF); s.setReceiveBufferSize(SOCK_BUF); } catch (IOException ignored) { }
             s.connect(target, 5000);
             s.setTcpNoDelay(true);
             InputStream sin = s.getInputStream();
@@ -872,6 +921,7 @@ public class MainActivity extends Activity {
     private void attach(Socket s, InputStream sin, OutputStream sout, String peer) {
         hosting = false;
         connected = true;
+        acquireTransferLocks();
         socket = s;
         in = sin;
         out = sout;
@@ -885,6 +935,7 @@ public class MainActivity extends Activity {
         discovery = null;
         sessionCode = null;
         runOnUiThread(() -> {
+            sessionCard.setVisibility(View.GONE);
             codeText.setVisibility(View.GONE);
             addrText.setVisibility(View.GONE);
             authRow.setVisibility(View.GONE);
@@ -934,7 +985,7 @@ public class MainActivity extends Activity {
                 os = new FileOutputStream(f);
             }
             if (os == null) throw new IOException("no output stream");
-            byte[] buf = new byte[128 * 1024];
+            byte[] buf = new byte[BUF];
             long left = size;
             long last = 0;
             long done = 0;
@@ -1019,7 +1070,7 @@ public class MainActivity extends Activity {
             synchronized (writeLock) {
                 o.write(("FILE " + size + " " + b64(name) + "\n").getBytes(StandardCharsets.US_ASCII));
                 o.flush();
-                byte[] buf = new byte[128 * 1024];
+                byte[] buf = new byte[BUF];
                 long sent = 0;
                 long last = 0;
                 int r;
@@ -1239,8 +1290,8 @@ public class MainActivity extends Activity {
             del.setTextSize(13);
             del.setAllCaps(false);
             del.setTypeface(Typeface.DEFAULT_BOLD);
-            del.setTextColor(Color.rgb(196, 48, 62));
-            del.setBackground(roundBg(Color.rgb(253, 235, 237), 12));
+            del.setTextColor(C_DANGER);
+            del.setBackground(roundBg(C_DANGER_SOFT, 10));
             del.setMinWidth(0);
             del.setMinimumWidth(0);
             del.setMinHeight(0);
@@ -1359,6 +1410,7 @@ public class MainActivity extends Activity {
         hosting = false;
         connected = false;
         sessionCode = null;
+        releaseTransferLocks();
         try { if (server != null) server.close(); } catch (IOException ignored) { }
         try { if (discovery != null) discovery.close(); } catch (Throwable ignored) { }
         try { if (socket != null) socket.close(); } catch (IOException ignored) { }
