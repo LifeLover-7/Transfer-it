@@ -3,31 +3,89 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace Pul;
+namespace Pol;
 
 /// <summary>
-/// Shared palette and drawing helpers for the Windows UI (mirrored by the C_* constants
-/// in MainActivity.java). A quiet, modern look: cool off-white page, flat white cards with
-/// a hairline edge, ink text, one accent colour (cobalt) and a small bridge brand mark.
+/// Shared palette and drawing helpers for the Windows UI (mirrored by the C_* fields in
+/// MainActivity.java). A quiet, modern look in a light or dark palette: page, flat cards
+/// with a hairline edge, ink text, one accent colour (cobalt) and a small bridge brand mark.
+/// Call <see cref="UseDark"/> before building the UI; the palette is applied once at startup.
 /// </summary>
 static class Theme
 {
-    public static readonly Color Paper = Color.FromArgb(245, 246, 248);
-    public static readonly Color Ink = Color.FromArgb(17, 24, 39);
-    public static readonly Color Muted = Color.FromArgb(107, 114, 128);
-    public static readonly Color Cobalt = Color.FromArgb(37, 99, 235);
-    public static readonly Color CobaltHover = Color.FromArgb(59, 130, 246);
-    public static readonly Color CobaltDown = Color.FromArgb(29, 78, 216);
-    public static readonly Color Chip = Color.FromArgb(241, 243, 246);
-    public static readonly Color ChipHover = Color.FromArgb(231, 235, 240);
-    public static readonly Color ChipDown = Color.FromArgb(219, 224, 231);
-    public static readonly Color ChipEdge = Color.FromArgb(226, 230, 236);
-    public static readonly Color Line = Color.FromArgb(229, 231, 235);
-    public static readonly Color Danger = Color.FromArgb(220, 38, 38);
-    public static readonly Color DangerSoft = Color.FromArgb(254, 242, 242);
-    public static readonly Color DangerHover = Color.FromArgb(254, 226, 226);
-    public static readonly Color DangerDown = Color.FromArgb(252, 206, 206);
-    public static readonly Color LogPaper = Color.FromArgb(249, 250, 251);
+    public static Color Paper { get; private set; } = Color.FromArgb(245, 246, 248);
+    public static Color Surface { get; private set; } = Color.White;
+    public static Color Field { get; private set; } = Color.White;
+    public static Color Ink { get; private set; } = Color.FromArgb(17, 24, 39);
+    public static Color Muted { get; private set; } = Color.FromArgb(107, 114, 128);
+    public static Color Cobalt { get; private set; } = Color.FromArgb(37, 99, 235);
+    public static Color CobaltHover { get; private set; } = Color.FromArgb(59, 130, 246);
+    public static Color CobaltDown { get; private set; } = Color.FromArgb(29, 78, 216);
+    public static Color Chip { get; private set; } = Color.FromArgb(241, 243, 246);
+    public static Color ChipHover { get; private set; } = Color.FromArgb(231, 235, 240);
+    public static Color ChipDown { get; private set; } = Color.FromArgb(219, 224, 231);
+    public static Color ChipEdge { get; private set; } = Color.FromArgb(226, 230, 236);
+    public static Color Line { get; private set; } = Color.FromArgb(229, 231, 235);
+    public static Color Danger { get; private set; } = Color.FromArgb(220, 38, 38);
+    public static Color DangerSoft { get; private set; } = Color.FromArgb(254, 242, 242);
+    public static Color DangerHover { get; private set; } = Color.FromArgb(254, 226, 226);
+    public static Color DangerDown { get; private set; } = Color.FromArgb(252, 206, 206);
+    public static Color LogPaper { get; private set; } = Color.FromArgb(249, 250, 251);
+    public static Color DisabledFill { get; private set; } = Color.FromArgb(229, 231, 235);
+    public static Color DisabledText { get; private set; } = Color.FromArgb(156, 163, 175);
+
+    public static bool Dark { get; private set; }
+
+    public static void UseDark(bool dark)
+    {
+        Dark = dark;
+        if (!dark)
+        {
+            Paper = Color.FromArgb(245, 246, 248);
+            Surface = Color.White;
+            Field = Color.White;
+            Ink = Color.FromArgb(17, 24, 39);
+            Muted = Color.FromArgb(107, 114, 128);
+            Cobalt = Color.FromArgb(37, 99, 235);
+            CobaltHover = Color.FromArgb(59, 130, 246);
+            CobaltDown = Color.FromArgb(29, 78, 216);
+            Chip = Color.FromArgb(241, 243, 246);
+            ChipHover = Color.FromArgb(231, 235, 240);
+            ChipDown = Color.FromArgb(219, 224, 231);
+            ChipEdge = Color.FromArgb(226, 230, 236);
+            Line = Color.FromArgb(229, 231, 235);
+            Danger = Color.FromArgb(220, 38, 38);
+            DangerSoft = Color.FromArgb(254, 242, 242);
+            DangerHover = Color.FromArgb(254, 226, 226);
+            DangerDown = Color.FromArgb(252, 206, 206);
+            LogPaper = Color.FromArgb(249, 250, 251);
+            DisabledFill = Color.FromArgb(229, 231, 235);
+            DisabledText = Color.FromArgb(156, 163, 175);
+        }
+        else
+        {
+            Paper = Color.FromArgb(15, 17, 21);
+            Surface = Color.FromArgb(24, 27, 34);
+            Field = Color.FromArgb(18, 21, 27);
+            Ink = Color.FromArgb(243, 244, 246);
+            Muted = Color.FromArgb(156, 163, 175);
+            Cobalt = Color.FromArgb(59, 130, 246);
+            CobaltHover = Color.FromArgb(96, 165, 250);
+            CobaltDown = Color.FromArgb(37, 99, 235);
+            Chip = Color.FromArgb(33, 38, 47);
+            ChipHover = Color.FromArgb(43, 50, 61);
+            ChipDown = Color.FromArgb(53, 61, 74);
+            ChipEdge = Color.FromArgb(52, 59, 72);
+            Line = Color.FromArgb(42, 48, 59);
+            Danger = Color.FromArgb(248, 113, 113);
+            DangerSoft = Color.FromArgb(44, 25, 27);
+            DangerHover = Color.FromArgb(59, 31, 34);
+            DangerDown = Color.FromArgb(74, 38, 42);
+            LogPaper = Color.FromArgb(18, 21, 27);
+            DisabledFill = Color.FromArgb(36, 41, 50);
+            DisabledText = Color.FromArgb(107, 114, 128);
+        }
+    }
 
     public static GraphicsPath RoundRect(RectangleF r, float radius)
     {
@@ -83,6 +141,18 @@ static class Theme
             g.DrawLine(thin, tx, cy, tx, deck);
         }
     }
+
+    /// <summary>Three-line menu (hamburger) glyph centred in <paramref name="r"/>.</summary>
+    public static void DrawMenu(Graphics g, RectangleF r, Color color)
+    {
+        float w = r.Width * 0.44f;
+        float x0 = r.X + (r.Width - w) / 2f;
+        float cy = r.Y + r.Height / 2f;
+        float th = Math.Max(1.8f, r.Height * 0.055f);
+        using var pen = new Pen(color, th) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        for (int i = -1; i <= 1; i++)
+            g.DrawLine(pen, x0, cy + i * r.Height * 0.17f, x0 + w, cy + i * r.Height * 0.17f);
+    }
 }
 
 /// <summary>Flat rounded button drawn by hand so corners are smooth and hover/press states feel alive.</summary>
@@ -101,7 +171,7 @@ sealed class RoundButton : Button
                  | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
-        BackColor = Theme.Paper; // surface behind the rounded corners (set to White inside cards)
+        BackColor = Theme.Paper; // surface behind the rounded corners (set to Theme.Surface inside cards)
         Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
         Cursor = Cursors.Hand;
         TabStop = true;
@@ -125,14 +195,14 @@ sealed class RoundButton : Button
         g.Clear(BackColor);
         var r = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
         using var path = Theme.RoundRect(r, Radius);
-        Color fill = !Enabled ? Color.FromArgb(229, 231, 235) : down ? FillDown : hover ? FillHover : Fill;
+        Color fill = !Enabled ? Theme.DisabledFill : down ? FillDown : hover ? FillHover : Fill;
         using (var b = new SolidBrush(fill)) g.FillPath(b, path);
         if (!Edge.IsEmpty)
         {
             using var p = new Pen(Edge, 1f);
             g.DrawPath(p, path);
         }
-        Color fore = Enabled ? ForeColor : Color.FromArgb(156, 163, 175);
+        Color fore = Enabled ? ForeColor : Theme.DisabledText;
         TextRenderer.DrawText(g, Text, Font, ClientRectangle, fore,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
         if (Focused && ShowFocusCues)
@@ -148,11 +218,11 @@ sealed class RoundButton : Button
     protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 }
 
-/// <summary>Flat white card that flows its children top-to-bottom and grows to fit them.</summary>
+/// <summary>Flat card that flows its children top-to-bottom and grows to fit them.</summary>
 class CardPanel : FlowLayoutPanel
 {
     public int Radius = 16;
-    public Color Surface = Color.White;
+    public Color Surface = Theme.Surface;
     public Color Edge = Theme.Line;
 
     public CardPanel()
@@ -190,10 +260,10 @@ sealed class FieldBox : Panel
         Input = input;
         DoubleBuffered = true;
         ResizeRedraw = true;
-        BackColor = Color.White;
+        BackColor = Theme.Field;
         Padding = new Padding(12, 6, 12, 6);
         Input.BorderStyle = BorderStyle.None;
-        Input.BackColor = Color.White;
+        Input.BackColor = Theme.Field;
         Input.ForeColor = Theme.Ink;
         Input.Font = new Font("Segoe UI", 11.5f);
         Input.Dock = DockStyle.Fill;
@@ -208,23 +278,28 @@ sealed class FieldBox : Panel
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
         using var path = Theme.RoundRect(rect, 10);
-        using (var b = new SolidBrush(Color.White)) g.FillPath(b, path);
+        using (var b = new SolidBrush(Theme.Field)) g.FillPath(b, path);
         using (var p = new Pen(focused ? Theme.Cobalt : Theme.Line, focused ? 1.6f : 1f)) g.DrawPath(p, path);
     }
 }
 
-/// <summary>Flat header: small bridge mark on the left, title and one-line tagline on the right (RTL).</summary>
+/// <summary>Flat header: menu button on the far left, small bridge mark, title and tagline on the right (RTL).</summary>
 sealed class HeaderPanel : Panel
 {
     public string Title = "پل";
     public string Tagline = "";
+    public bool ShowMenu = true;
+    public event EventHandler MenuClicked;
+    bool menuHover, menuDown;
+    Rectangle menuRect;
 
     public HeaderPanel()
     {
         DoubleBuffered = true;
         ResizeRedraw = true;
         BackColor = Theme.Paper;
-        Height = 92;
+        Height = 96;
+        Cursor = Cursors.Default;
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -233,18 +308,65 @@ sealed class HeaderPanel : Panel
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(BackColor);
 
-        Theme.DrawBridge(g, new RectangleF(8, Height - 48, 66, 38), Theme.Cobalt);
+        int menuSize = 40;
+        menuRect = new Rectangle(4, Height / 2 - menuSize / 2 - 8, menuSize, menuSize);
+        if (ShowMenu)
+        {
+            using var path = Theme.RoundRect(new RectangleF(menuRect.X + 0.5f, menuRect.Y + 0.5f, menuRect.Width - 1f, menuRect.Height - 1f), 11);
+            using (var b = new SolidBrush(menuDown ? Theme.ChipDown : menuHover ? Theme.ChipHover : Theme.Chip)) g.FillPath(b, path);
+            using (var p = new Pen(Theme.ChipEdge, 1f)) g.DrawPath(p, path);
+            Theme.DrawMenu(g, menuRect, Theme.Ink);
+        }
 
+        // bridge mark to the left of the title block
         int right = Width - 4;
+        Theme.DrawBridge(g, new RectangleF(right - 392, Height - 52, 64, 38), Theme.Cobalt);
+
         using (var titleFont = new Font("Segoe UI", 21f, FontStyle.Bold))
         {
-            TextRenderer.DrawText(g, Title, titleFont, new Rectangle(right - 320, 6, 320, 38), Theme.Ink,
+            TextRenderer.DrawText(g, Title, titleFont, new Rectangle(right - 316, 8, 316, 38), Theme.Ink,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
         }
         using (var tagFont = new Font("Segoe UI", 9.5f))
         {
-            TextRenderer.DrawText(g, Tagline, tagFont, new Rectangle(right - 620, 44, 620, 44), Theme.Muted,
+            TextRenderer.DrawText(g, Tagline, tagFont, new Rectangle(right - 620, 46, 620, 46), Theme.Muted,
                 TextFormatFlags.Right | TextFormatFlags.WordBreak | TextFormatFlags.RightToLeft | TextFormatFlags.NoPadding);
         }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        bool over = ShowMenu && menuRect.Contains(e.Location);
+        Cursor = over ? Cursors.Hand : Cursors.Default;
+        if (over != menuHover) { menuHover = over; Invalidate(menuRect); }
+        base.OnMouseMove(e);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        menuHover = false;
+        menuDown = false;
+        Cursor = Cursors.Default;
+        Invalidate();
+        base.OnMouseLeave(e);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (ShowMenu && e.Button == MouseButtons.Left && menuRect.Contains(e.Location))
+        {
+            menuDown = true;
+            Invalidate(menuRect);
+        }
+        base.OnMouseDown(e);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        bool fire = menuDown && menuRect.Contains(e.Location);
+        menuDown = false;
+        Invalidate(menuRect);
+        base.OnMouseUp(e);
+        if (fire) MenuClicked?.Invoke(this, EventArgs.Empty);
     }
 }
