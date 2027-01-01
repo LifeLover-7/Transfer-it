@@ -2,6 +2,15 @@ plugins {
     id("com.android.application")
 }
 
+// Signing is provided through environment variables (GitHub Actions secrets in CI).
+// Never commit a keystore or its passwords to this repository.
+val keystorePath = System.getenv("PUL_KEYSTORE_PATH")
+val storePasswordEnv = System.getenv("PUL_STORE_PASSWORD")
+val keyAliasEnv = System.getenv("PUL_KEY_ALIAS")
+val keyPasswordEnv = System.getenv("PUL_KEY_PASSWORD")
+val hasSigning = listOf(keystorePath, storePasswordEnv, keyAliasEnv, keyPasswordEnv)
+    .all { !it.isNullOrBlank() }
+
 android {
     namespace = "ir.pul.transfer"
     compileSdk = 34
@@ -16,25 +25,24 @@ android {
         versionName = "1.3"
     }
 
-    // One fixed signing key (native/android/keystore/pol-release.p12) is used for every
-    // build, debug and release, so each new APK installs over the previous one as an
-    // update. It is a shared key for a free side-loaded app, not a secret.
     signingConfigs {
-        create("pol") {
-            storeFile = file("../keystore/pol-release.p12")
-            storePassword = "pol-local-transfer"
-            keyAlias = "pol"
-            keyPassword = "pol-local-transfer"
+        if (hasSigning) {
+            create("pol") {
+                storeFile = file(keystorePath!!)
+                storePassword = storePasswordEnv
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("pol")
+            if (hasSigning) signingConfig = signingConfigs.getByName("pol")
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("pol")
+            if (hasSigning) signingConfig = signingConfigs.getByName("pol")
         }
     }
 
