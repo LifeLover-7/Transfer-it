@@ -76,6 +76,8 @@ import java.net.DatagramSocket;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -84,6 +86,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -497,9 +500,9 @@ public class MainActivity extends Activity {
         manualBtn.setPadding(dp(12), 0, dp(12), 0);
         manualBtn.setMinWidth(0);
         manualBtn.setMinimumWidth(0);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-        mlp.setMarginStart(dp(8));
-        manualBtn.setLayoutParams(mlp);
+        LinearLayout.LayoutParams mlpManual = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        mlpManual.setMarginStart(dp(8));
+        manualBtn.setLayoutParams(mlpManual);
         manualBtn.setOnClickListener(v -> {
             String ip = latinDigits(ipInput.getText().toString()).trim();
             if (ip.length() == 0) {
