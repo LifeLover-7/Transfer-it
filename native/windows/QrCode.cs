@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Text;
 
-namespace Pul;
+namespace Pol;
 
 /// <summary>
 /// Minimal QR Code encoder: byte mode, error correction level L, versions 1-10
-/// (up to ~270 bytes, far more than "pul://192.168.100.100:47820" needs).
+/// (up to ~270 bytes, far more than "pol://192.168.100.100:47820" needs).
 /// Used by the Windows app to show the pairing address so the phone can scan it.
 /// No third-party code: the matrix is built here and drawn with System.Drawing.
 /// </summary>

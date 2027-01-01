@@ -8,16 +8,24 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Keep Wi-Fi at full power and the CPU awake while a transfer session is open. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Live QR scanning inside the app; asked for at runtime only when the scan button is pressed. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- The camera is optional: the app still works without it (type the code / IP by hand). -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:allowBackup="false"
-        android:label="پل"
+        android:icon="@mipmap/ic_launcher"
+        android:label="پُل"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait">
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
