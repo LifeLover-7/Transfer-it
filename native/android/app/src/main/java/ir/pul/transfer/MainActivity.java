@@ -497,9 +497,9 @@ public class MainActivity extends Activity {
         manualBtn.setPadding(dp(12), 0, dp(12), 0);
         manualBtn.setMinWidth(0);
         manualBtn.setMinimumWidth(0);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-        mlp.setMarginStart(dp(8));
-        manualBtn.setLayoutParams(mlp);
+        LinearLayout.LayoutParams mlpManual = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        mlpManual.setMarginStart(dp(8));
+        manualBtn.setLayoutParams(mlpManual);
         manualBtn.setOnClickListener(v -> {
             String ip = latinDigits(ipInput.getText().toString()).trim();
             if (ip.length() == 0) {
